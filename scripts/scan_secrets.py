@@ -1,8 +1,8 @@
 """Check candidate repository files against actual generated local secrets."""
 
-from pathlib import Path
-import subprocess
 import re
+import subprocess
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 files = subprocess.check_output(
