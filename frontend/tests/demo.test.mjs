@@ -94,7 +94,7 @@ test("failure retry records recovery and stop conditions block delivery", () => 
   request(s, `/admin/leads/${d.lead.id}`, "PATCH", { opted_out: true });
   assert.throws(
     () => request(s, `/admin/runs/${failed.id}/retry`, "POST"),
-    /blocked/,
+    /nothing can be sent/,
   );
   assert.equal(failed.retry_state, "available");
   request(s, `/admin/leads/${d.lead.id}`, "PATCH", { opted_out: false });
@@ -104,6 +104,6 @@ test("failure retry records recovery and stop conditions block delivery", () => 
 test("simulation fails closed for unimplemented and automation routes", () => {
   assert.throws(
     () => request(createDemoState(), "/automation/email", "POST"),
-    /unavailable/,
+    /Not available/,
   );
 });

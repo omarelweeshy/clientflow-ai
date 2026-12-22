@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 import DemoBanner from "@/components/DemoBanner";
 export const metadata: Metadata = {
-  title: "ClientFlow AI | Operations",
+  title: "ClientFlow AI",
   description:
-    "From first enquiry to the next opportunity. A human-controlled automation workspace.",
+    "Reads new enquiries, scores them and drafts a reply for you to approve.",
 };
 export default function RootLayout({
   children,

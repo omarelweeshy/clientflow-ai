@@ -35,7 +35,7 @@ class MockExtractor:
             deliverables=[lead.service],
             missing_information=missing,
             urgency="urgent" if any(word in lead.enquiry.lower() for word in ["urgent", "asap", "tomorrow"]) else "normal",
-            suggestions=["Confirm scope and acceptance criteria before estimating."],
+            suggestions=["Agree on the scope before you give a price."],
         )
 
 

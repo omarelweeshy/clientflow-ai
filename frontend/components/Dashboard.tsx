@@ -71,7 +71,10 @@ function human(value: string) {
   return value
     .replaceAll("_", " ")
     .toLowerCase()
-    .replace(/^\w/, (x) => x.toUpperCase());
+    .replace(/^\w/, (x) => x.toUpperCase())
+    .replace(/\b(crm|llm|ai)\b/gi, (x) => x.toUpperCase())
+    .replace(/\bfollowup/i, "Follow-up")
+    .replace(/ configured$/, "");
 }
 function date(value: string) {
   return new Date(
@@ -217,7 +220,7 @@ export default function Dashboard({ view }: { view: string[] }) {
           <span className="workspace-avatar">O</span>
           <div>
             {publicDemo ? "Demo workspace" : "Omar’s workspace"}
-            <small>Freelance operations</small>
+            <small>Freelance work</small>
           </div>
           <MoreHorizontal size={16} />
         </div>
@@ -245,15 +248,15 @@ export default function Dashboard({ view }: { view: string[] }) {
         <div className="sidebar-bottom">
           <div className="control-note">
             <ShieldCheck size={19} />
-            <b>Human in control</b>
-            <p>Review. Approve. Then deliver.</p>
+            <b>You decide</b>
+            <p>Nothing is sent without your approval.</p>
             <span>
-              <i /> Approval-first workspace
+              <i /> You approve every message
             </span>
           </div>
           <Link href="/intake" target="_blank">
             <ExternalLink size={17} />
-            Public enquiry form
+            Enquiry form
           </Link>
           <button
             onClick={() =>
@@ -322,32 +325,25 @@ export default function Dashboard({ view }: { view: string[] }) {
         <main id="main">
           <div className="page-heading">
             <div>
-              <p className="eyebrow">
-                {leadId
-                  ? "FROM ENQUIRY TO OPPORTUNITY"
-                  : section === ""
-                    ? "YOUR OPERATIONS AT A GLANCE"
-                    : "AUTOMATION, WITH OVERSIGHT"}
-              </p>
               <h1>
                 {leadId
                   ? detail?.lead.name || "Lead workspace"
                   : section === ""
-                    ? "Keep good work moving."
+                    ? "Overview"
                     : title}
               </h1>
               <p className="muted">
                 {leadId
                   ? `${detail?.lead.company || "Independent prospect"} · ${detail?.lead.service || "Loading project"}`
                   : section === ""
-                    ? "A clear view of your enquiries, decisions and next steps."
+                    ? "Your enquiries at a glance."
                     : section === "pipeline"
-                      ? "Every conversation has a place. Find the next one to move forward."
+                      ? "All enquiries, with their score and stage."
                       : section === "approvals"
-                        ? "Review the context. Make it personal. Give the green light."
+                        ? "Read, edit and approve drafts before they go out."
                         : section === "runs"
-                          ? "Follow each run, inspect failures and recover safely."
-                          : "Set the rules. Keep business decisions transparent."}
+                          ? "See what ran, and retry what failed."
+                          : "Change how leads are scored and followed up."}
               </p>
             </div>
             <div className="heading-actions">
@@ -363,7 +359,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                 Refresh
               </button>
               <Link className="button primary" href="/intake" target="_blank">
-                Open intake <ArrowUpRight size={16} />
+                Enquiry form <ArrowUpRight size={16} />
               </Link>
             </div>
           </div>
@@ -391,7 +387,7 @@ export default function Dashboard({ view }: { view: string[] }) {
           {loading ? (
             <div className="loading">
               <span />
-              Connecting to your workspace…
+              Loading…
             </div>
           ) : (
             <>
@@ -402,28 +398,28 @@ export default function Dashboard({ view }: { view: string[] }) {
                       {
                         label: "Total enquiries",
                         value: overview.total,
-                        sub: `${overview.new} awaiting processing`,
+                        sub: `${overview.new} new`,
                         icon: ArrowDownLeft,
                         tone: "blue",
                       },
                       {
                         label: "Qualified leads",
                         value: overview.qualified,
-                        sub: "Ready for a meaningful next step",
+                        sub: "High score",
                         icon: Sparkles,
                         tone: "green",
                       },
                       {
                         label: "Needs your review",
                         value: overview.review,
-                        sub: `${overview.approval_pending} drafts waiting for approval`,
+                        sub: `${overview.approval_pending} drafts to approve`,
                         icon: ClipboardCheck,
                         tone: "amber",
                       },
                       {
-                        label: "Discovery bookings",
+                        label: "Calls booked",
                         value: overview.bookings,
-                        sub: `${overview.conversion}% won conversion`,
+                        sub: `${overview.conversion}% won`,
                         icon: CalendarDays,
                         tone: "purple",
                       },
@@ -442,9 +438,9 @@ export default function Dashboard({ view }: { view: string[] }) {
                     <div className="flow-title">
                       <Workflow size={20} />
                       <div>
-                        <b>Your enquiry engine</b>
+                        <b>How it works</b>
                         <small>
-                          One connected workflow. Every step traceable.
+                          From enquiry to follow-up.
                         </small>
                       </div>
                     </div>
@@ -472,7 +468,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                     </div>
                     <Link
                       href="/dashboard/runs"
-                      aria-label="Inspect workflow runs"
+                      aria-label="See automation runs"
                     >
                       <ArrowUpRight size={20} />
                     </Link>
@@ -481,7 +477,6 @@ export default function Dashboard({ view }: { view: string[] }) {
                     <section className="panel">
                       <div className="section-heading">
                         <div>
-                          <p className="eyebrow">PIPELINE</p>
                           <h2>Recent enquiries</h2>
                         </div>
                         <Link className="text-link" href="/dashboard/pipeline">
@@ -496,8 +491,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                     <section className="panel attention-panel">
                       <div className="section-heading">
                         <div>
-                          <p className="eyebrow">NEXT BEST ACTION</p>
-                          <h2>A little attention.</h2>
+                          <h2>To do</h2>
                         </div>
                         <span className="soft-icon">
                           <Activity size={20} />
@@ -511,8 +505,8 @@ export default function Dashboard({ view }: { view: string[] }) {
                           <ClipboardCheck size={19} />
                         </span>
                         <div>
-                          <b>{overview.approval_pending} responses to review</b>
-                          <small>Your voice. Your final decision.</small>
+                          <b>{overview.approval_pending} drafts to review</b>
+                          <small>Edit, approve or reject</small>
                         </div>
                         <ChevronRight size={17} />
                       </Link>
@@ -521,13 +515,13 @@ export default function Dashboard({ view }: { view: string[] }) {
                           <AlertTriangle size={19} />
                         </span>
                         <div>
-                          <b>{overview.failed_runs} runs need recovery</b>
-                          <small>Original enquiries are safely stored.</small>
+                          <b>{overview.failed_runs} failed runs</b>
+                          <small>The enquiries are safe</small>
                         </div>
                         <ChevronRight size={17} />
                       </Link>
                       <div className="mini-pipeline">
-                        <span>OPPORTUNITY MIX</span>
+                        <span>LEADS</span>
                         {[
                           [
                             "Qualified",
@@ -581,8 +575,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                   <section className="panel activity-panel">
                     <div className="section-heading">
                       <div>
-                        <p className="eyebrow">TRACEABLE BY DESIGN</p>
-                        <h2>Latest automation activity</h2>
+                        <h2>Recent activity</h2>
                       </div>
                       <Link href="/dashboard/runs" className="text-link">
                         All runs <ArrowRight size={15} />
@@ -608,7 +601,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                             <small>
                               {run.status === "failed"
                                 ? run.error
-                                : "Business state recorded successfully"}
+                                : "Finished"}
                             </small>
                           </div>
                           <Badge value={run.status} />
@@ -628,7 +621,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                         aria-label="Search leads"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search name, company, service…"
+                        placeholder="Search by name, company or service"
                       />
                     </div>
                     <Filter size={17} />
@@ -674,8 +667,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                     </label>
                   </div>
                   <div className="table-caption">
-                    {filtered.length} opportunities · Click an enquiry to
-                    inspect its complete timeline
+                    {filtered.length} leads
                   </div>
                   <LeadTable leads={filtered} failedIds={failedLeadIds} />
                 </section>
@@ -688,10 +680,9 @@ export default function Dashboard({ view }: { view: string[] }) {
                   <div className="approval-banner">
                     <ShieldCheck size={23} />
                     <div>
-                      <b>A thoughtful response is worth the pause.</b>
+                      <b>Check each draft before it goes out.</b>
                       <p>
-                        Editing resets approval. Sending checks approval and
-                        consent again.
+                        If you edit an approved draft, approve it again.
                       </p>
                     </div>
                     <span className="badge green">{drafts.length} pending</span>
@@ -720,7 +711,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                             className="text-link"
                             href={`/dashboard/leads/${msg.lead_id}`}
                           >
-                            View lead & timeline <ArrowRight size={15} />
+                            View lead <ArrowRight size={15} />
                           </Link>
                         </section>
                       ))}
@@ -728,8 +719,8 @@ export default function Dashboard({ view }: { view: string[] }) {
                   ) : (
                     <section className="panel">
                       <Empty
-                        title="Your queue is clear."
-                        detail="New response drafts will appear here after an enquiry is processed."
+                        title="Nothing to approve"
+                        detail="New drafts will appear here."
                       />
                     </section>
                   )}
@@ -739,9 +730,9 @@ export default function Dashboard({ view }: { view: string[] }) {
                 <section className="panel">
                   <div className="section-heading">
                     <div>
-                      <h2>Automation ledger</h2>
+                      <h2>All runs</h2>
                       <p className="muted">
-                        Safe errors, persistent attempts and explicit recovery.
+                        Failed runs can be retried.
                       </p>
                     </div>
                     <label className="check-label compact">
@@ -750,18 +741,18 @@ export default function Dashboard({ view }: { view: string[] }) {
                         checked={failuresOnly}
                         onChange={(e) => setFailuresOnly(e.target.checked)}
                       />
-                      Only unresolved failures
+                      Show failed only
                     </label>
                   </div>
                   <div className="table-scroll">
                     <table>
                       <thead>
                         <tr>
-                          <th>Workflow / correlation</th>
+                          <th>Workflow</th>
                           <th>Started</th>
                           <th>Attempt</th>
                           <th>Status</th>
-                          <th>Recovery</th>
+                          <th>Action</th>
                           <th />
                         </tr>
                       </thead>
@@ -806,7 +797,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                                           `/admin/runs/${run.id}/retry`,
                                           "POST",
                                           undefined,
-                                          "Retry completed. Inspect the new run for the result.",
+                                          "Retried. The new run is in the list.",
                                         )
                                       }
                                     >
@@ -823,7 +814,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                   {!runs.length && (
                     <Empty
                       title="No runs yet"
-                      detail="Submit an enquiry to start the first traceable automation."
+                      detail="Runs appear here after the first enquiry."
                     />
                   )}
                 </section>
@@ -841,10 +832,10 @@ export default function Dashboard({ view }: { view: string[] }) {
             <span>
               <Workflow size={14} /> ClientFlow AI
             </span>
-            <span>Independent product · Every action has a trail.</span>
+            <span>Independent project</span>
             <Link href="/intake">
               <CircleHelp size={14} />
-              Public intake
+              Enquiry form
             </Link>
           </footer>
         </main>
@@ -896,7 +887,7 @@ function LeadTable({
                 <small>
                   {lead.source}
                   {failedIds.has(lead.id) && (
-                    <span className="failure-label"> · Recovery needed</span>
+                    <span className="failure-label"> · Failed</span>
                   )}
                 </small>
               </td>
@@ -928,7 +919,7 @@ function LeadTable({
       {!leads.length && (
         <Empty
           title="No enquiries here yet."
-          detail="Share the public intake form or adjust your filters."
+          detail="Share the enquiry form or change your filters."
         />
       )}
     </div>
@@ -960,15 +951,13 @@ function LeadWorkspace({
         </Link>
         <Badge value={lead.status} />
         <Badge value={lead.category} />
-        <span className="mono">{lead.correlation_id}</span>
       </div>
       <div className="detail-grid">
         <div className="detail-primary">
           <section className="panel">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">ORIGINAL ENQUIRY</p>
-                <h2>The project, in their words.</h2>
+                <h2>Enquiry</h2>
               </div>
               <span className="soft-icon">
                 <ArrowDownLeft size={20} />
@@ -986,7 +975,7 @@ function LeadWorkspace({
               </div>
               <div>
                 <small>Deadline</small>
-                <b>{lead.deadline || "Not supplied"}</b>
+                <b>{lead.deadline || "Not given"}</b>
               </div>
               <div>
                 <small>Owner</small>
@@ -995,9 +984,9 @@ function LeadWorkspace({
             </div>
             {lead.probable_duplicate && (
               <p className="alert warning">
-                Probable duplicate.{" "}
+                Possible duplicate.{" "}
                 <Link href={`/dashboard/leads/${lead.probable_duplicate}`}>
-                  Inspect previous enquiry ↗
+                  See the earlier enquiry ↗
                 </Link>
               </p>
             )}
@@ -1005,8 +994,7 @@ function LeadWorkspace({
           <section className="panel timeline-panel">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">THE COMPLETE PICTURE</p>
-                <h2>Automation timeline</h2>
+                <h2>Timeline</h2>
               </div>
               <span className="badge neutral">
                 {detail.events.length} events
@@ -1035,16 +1023,16 @@ function LeadWorkspace({
                     </div>
                     <p>
                       {Object.entries(event.detail)
+                        .filter(([k]) => k !== "simulated")
                         .map(
                           ([k, v]) =>
                             `${human(k)}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`,
                         )
                         .join(" · ") ||
-                        "Action recorded in the business ledger."}
+                        "Saved."}
                     </p>
                     <span className="timeline-actor">
-                      {event.actor}{" "}
-                      <span>· STEP {String(i + 1).padStart(2, "0")}</span>
+                      {human(event.actor)}
                     </span>
                   </div>
                 </div>
@@ -1054,8 +1042,7 @@ function LeadWorkspace({
           <section className="panel">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">OUTBOUND, ON YOUR TERMS</p>
-                <h2>Response workspace</h2>
+                <h2>Reply</h2>
               </div>
               <Send size={20} />
             </div>
@@ -1071,14 +1058,14 @@ function LeadWorkspace({
             ) : (
               <Empty
                 title="No draft yet"
-                detail="Retry extraction after resolving its failure. The original enquiry is preserved."
+                detail="Retry processing to create one."
               />
             )}
           </section>
         </div>
         <div className="detail-secondary">
           <section className="panel qualification">
-            <p className="eyebrow">DETERMINISTIC QUALIFICATION</p>
+            <h2>Score</h2>
             <div className="score-display">
               <b>
                 {lead.score}
@@ -1086,7 +1073,7 @@ function LeadWorkspace({
               </b>
               <Badge value={lead.category} />
             </div>
-            <p className="muted">Business rules decide. AI provides context.</p>
+            <p className="muted">Scored by your rules, not by AI.</p>
             {lead.scoring.map((rule) => (
               <div className="rule-result" key={rule.rule}>
                 <div>
@@ -1102,7 +1089,7 @@ function LeadWorkspace({
                     }}
                   />
                 </div>
-                <small>{rule.reason}</small>
+                {rule.reason && <small>{rule.reason}</small>}
               </div>
             ))}
             {lead.review_reasons.map((x) => (
@@ -1117,28 +1104,27 @@ function LeadWorkspace({
                 <b>Recommended next step</b>
                 <p>
                   {lead.status === "DISQUALIFIED"
-                    ? "Inspect the spam indicators before contacting."
+                    ? "Looks like spam. Check before you reply."
                     : lead.missing.length
                       ? "Ask for the missing details."
-                      : "Review the draft and confirm the next step."}
+                      : "Review the draft."}
                 </p>
               </div>
             </div>
           </section>
           <section className="panel">
-            <p className="eyebrow">EXTRACTED CONTEXT</p>
-            <h2>Facts & open questions</h2>
+            <h2>Details</h2>
             <p className="extracted-summary">
-              {lead.requirements.summary || "Extraction pending or failed."}
+              {lead.requirements.summary || "Not processed yet."}
             </p>
-            <h3>Stated deliverables</h3>
+            <h3>What they need</h3>
             {lead.requirements.deliverables?.map((x) => (
               <p className="fact-line" key={x}>
                 <Check size={14} />
                 {x}
               </p>
             ))}
-            <h3>Missing information</h3>
+            <h3>Missing details</h3>
             {lead.missing.length ? (
               lead.missing.map((x) => (
                 <p className="fact-line amber" key={x}>
@@ -1147,9 +1133,9 @@ function LeadWorkspace({
                 </p>
               ))
             ) : (
-              <p className="muted">No required details missing.</p>
+              <p className="muted">Nothing missing.</p>
             )}
-            <h3>Generated suggestions</h3>
+            <h3>Suggestions</h3>
             {lead.requirements.suggestions?.map((x) => (
               <p className="muted" key={x}>
                 {x}
@@ -1158,11 +1144,11 @@ function LeadWorkspace({
           </section>
           <section className="panel">
             <div className="section-heading">
-              <h2>CRM & follow-up</h2>
+              <h2>Follow-up</h2>
               <Clock3 size={19} />
             </div>
             <div className="crm-state">
-              <span>Internal opportunity</span>
+              <span>CRM record</span>
               <Badge value={detail.crm?.state || "pending"} />
             </div>
             {detail.crm?.error && (
@@ -1184,7 +1170,7 @@ function LeadWorkspace({
               ))
             ) : (
               <p className="muted">
-                The sequence is scheduled after the initial response is sent.
+                Starts after the first reply is sent.
               </p>
             )}
             <button
@@ -1195,7 +1181,7 @@ function LeadWorkspace({
                   "/admin/followups/tick",
                   "POST",
                   undefined,
-                  "Due follow-ups checked. New drafts require approval.",
+                  "Checked. New drafts need your approval.",
                 )
               }
             >
@@ -1270,7 +1256,7 @@ function LeadWorkspace({
                   `/admin/leads/${lead.id}/retry`,
                   "POST",
                   undefined,
-                  "Processing checked. Inspect the latest timeline event.",
+                  "Done. See the timeline for the result.",
                 )
               }
             >
@@ -1278,8 +1264,7 @@ function LeadWorkspace({
               Retry processing
             </button>
             <p className="muted small-text">
-              <Pause size={13} /> Replies, bookings, opt-outs and closed
-              opportunities stop the sequence.
+              <Pause size={13} /> Follow-ups stop after a reply, booking or opt-out.
             </p>
           </section>
         </div>
@@ -1319,7 +1304,7 @@ function MessageEditor({
         />
       </label>
       <label>
-        Response draft
+        Reply
         <textarea
           rows={9}
           value={content}
@@ -1343,7 +1328,7 @@ function MessageEditor({
                   `/admin/messages/${message.id}`,
                   "PATCH",
                   { subject, content },
-                  "Draft saved. Approval reset for the edited version.",
+                  "Draft saved. Please approve it again.",
                 )
               }
             >
@@ -1367,7 +1352,7 @@ function MessageEditor({
                     `/admin/messages/${message.id}/approve`,
                     "POST",
                     undefined,
-                    "Response approved. It is eligible for delivery.",
+                    "Approved. Ready to send.",
                   )
                 }
               >
@@ -1383,7 +1368,7 @@ function MessageEditor({
                     `/admin/messages/${message.id}/send`,
                     "POST",
                     undefined,
-                    "Delivery attempted. Check the recorded state and timeline.",
+                    "Done. See the timeline for the result.",
                   )
                 }
               >
@@ -1395,8 +1380,8 @@ function MessageEditor({
         )}
       </div>
       <p className="draft-provenance">
-        {message.provider} · {message.prompt_version} ·{" "}
-        {message.revisions.length} saved revisions{" "}
+        
+        {message.revisions.length} edits{" "}
         <button className="text-link" onClick={() => setRevisions(!revisions)}>
           {revisions ? "Hide history" : "Revision history"}
         </button>
@@ -1455,7 +1440,7 @@ function SettingsEditor({
           "/admin/settings",
           "PUT",
           rules,
-          "Business rules saved. They apply to newly processed leads.",
+          "Saved. New leads will use these rules.",
         );
       }}
     >
@@ -1463,14 +1448,12 @@ function SettingsEditor({
         <section className="panel">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">DEMONSTRATION DEFAULTS</p>
-              <h2>Qualification rules</h2>
+              <h2>Scoring rules</h2>
             </div>
             <Settings2 size={20} />
           </div>
           <p className="muted">
-            Positive weights are normalized to 100. Spam subtracts points.
-            Review conditions override the category.
+            Weights add up to a score out of 100. Spam lowers it.
           </p>
           <div className="form-grid">
             {numeric.map((x) => (
@@ -1489,7 +1472,7 @@ function SettingsEditor({
             ))}
           </div>
           <label>
-            Supported services (comma separated)
+            Services, separated by commas
             <textarea
               rows={3}
               value={rules.supported_services.join(", ")}
@@ -1504,7 +1487,7 @@ function SettingsEditor({
             />
           </label>
           <label>
-            Available countries (empty means worldwide)
+            Countries (empty means all)
             <input
               value={rules.allowed_countries.join(", ")}
               onChange={(e) =>
@@ -1526,7 +1509,7 @@ function SettingsEditor({
                 setRules({ ...rules, review_urgent: e.target.checked })
               }
             />
-            Require manual review for urgent requests
+            Always review urgent requests
           </label>
           <label className="check-label">
             <input
@@ -1536,12 +1519,11 @@ function SettingsEditor({
                 setRules({ ...rules, probable_duplicates: e.target.checked })
               }
             />
-            Check probable duplicates by email, phone and business website
+            Check for duplicates by email, phone and website
           </label>
         </section>
         <div>
           <section className="panel">
-            <p className="eyebrow">NEXT STEPS</p>
             <h2>Booking & follow-ups</h2>
             <label>
               Booking URL
@@ -1586,16 +1568,14 @@ function SettingsEditor({
                   })
                 }
               />
-              Enable configured Slack notifications
+              Send Slack notifications
             </label>
             <div className="automation-setting">
               <ShieldCheck size={21} />
               <div>
-                <b>Safe initial-response automation</b>
+                <b>Automatic first reply</b>
                 <p>
-                  When enabled, complete high-category leads may receive the
-                  initial response without manual approval. Follow-ups still
-                  require approval.
+                  When on, complete leads with a high score get the first reply without approval. Follow-ups still need approval.
                 </p>
                 <label className="check-label">
                   <input
@@ -1606,14 +1586,13 @@ function SettingsEditor({
                       setRules({ ...rules, safe_automation: e.target.checked })
                     }
                   />
-                  Enable automatic initial responses
+                  Send the first reply automatically
                 </label>
               </div>
             </div>
           </section>
           <section className="panel provider-panel">
-            <p className="eyebrow">ENVIRONMENT CONFIGURATION</p>
-            <h2>Connected adapters</h2>
+            <h2>Connections</h2>
             {Object.entries(settings.providers).map(([key, value]) => (
               <div className="provider-row" key={key}>
                 <span>{human(key)}</span>
@@ -1628,16 +1607,15 @@ function SettingsEditor({
             ))}
             <p className="muted small-text">
               {publicDemo
-                ? "This demo has no backend connection, provider credentials or live n8n execution. Run the Docker edition to inspect the real workflow orchestration."
-                : "Credentials stay in server environment variables. Provider names show configuration, not live health."}
+                ? "The demo runs in your browser with nothing connected. The Docker version runs the real workflows."
+                : "This shows what is configured, not whether it is online."}
             </p>
           </section>
         </div>
       </div>
       <div className="settings-save">
         <p className="muted">
-          Rule changes affect future processing. Existing scores retain their
-          original breakdown.
+          Changes apply to new leads only.
         </p>
         <button className="button primary" disabled={busy}>
           <Check size={17} />

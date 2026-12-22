@@ -100,7 +100,7 @@ async function proxy(
     return NextResponse.json(
       {
         detail:
-          "The automation API is unavailable. Retry with the same submission key.",
+          "The server is not responding. Please try again.",
       },
       { status: 503 },
     );

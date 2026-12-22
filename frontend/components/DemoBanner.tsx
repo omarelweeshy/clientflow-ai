@@ -25,10 +25,9 @@ export default function DemoBanner() {
       aria-label="Public demo information"
     >
       <div>
-        <strong>Interactive portfolio demo</strong>
+        <strong>Demo</strong>
         <span>
-          Fictional data. Changes stay in this browser. AI, email and n8n
-          activity are simulated.
+          Made-up data, saved only in this browser. AI, email and n8n are simulated.
         </span>
       </div>
       <div className="demo-banner-actions">
@@ -37,7 +36,7 @@ export default function DemoBanner() {
           target="_blank"
           rel="noreferrer"
         >
-          Source & architecture ↗
+          Source code ↗
         </Link>
         {confirmReset ? (
           <>

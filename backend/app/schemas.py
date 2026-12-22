@@ -31,7 +31,7 @@ class Intake(BaseModel):
 
             parsed = urlsplit(value)
             if parsed.scheme not in ["http", "https"] or not parsed.hostname or parsed.username or any(c.isspace() for c in value):
-                raise ValueError("Provide a valid HTTP or HTTPS website without credentials")
+                raise ValueError("Enter a website that starts with http or https")
         return value
 
     @field_validator("deadline")

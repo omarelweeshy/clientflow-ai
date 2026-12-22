@@ -39,44 +39,43 @@ export default function Intake() {
       </header>
       <div className="intake-grid">
         <section className="intake-story">
-          <p className="eyebrow">LET’S MAKE WORK FLOW</p>
           <h1>
-            A good project
-            <br /> starts with a<br /> <em>clear conversation.</em>
+            Tell us about
+            <br /> <em>your project.</em>
           </h1>
           <p>
             {publicDemo
-              ? "Try the enquiry workflow using fictional details. Your sample will appear in this browser’s demo workspace. Nobody will contact you."
-              : "Tell us what you want to build or improve. We’ll review your needs and get back to you with a thoughtful next step."}
+              ? "This is a demo, so use made-up details. Your enquiry appears in the demo workspace and nobody will contact you."
+              : "Tell us what you want to build or improve. We will read it and reply."}
           </p>
           <div className="intake-steps">
             <div>
               <span>01</span>
               <p>
-                <b>Share the context</b>
-                <small>Your goals, constraints and the work ahead.</small>
+                <b>Send your enquiry</b>
+                <small>Your goals, budget and deadline.</small>
               </p>
             </div>
             <div>
               <span>02</span>
               <p>
-                <b>We connect the dots</b>
-                <small>A structured review, with a human in control.</small>
+                <b>We read it</b>
+                <small>A person checks every enquiry.</small>
               </p>
             </div>
             <div>
               <span>03</span>
               <p>
-                <b>Decide the next step</b>
-                <small>Clarify scope or book a discovery conversation.</small>
+                <b>We reply</b>
+                <small>With questions, or a time to talk.</small>
               </p>
             </div>
           </div>
           <p className="privacy">
             <LockKeyhole size={16} />{" "}
             {publicDemo
-              ? "Use fictional details. Stored only in this browser; reset the demo to remove them."
-              : "Used only to respond to your project enquiry."}
+              ? "Stored only in this browser. Reset the demo to delete it."
+              : "Used only to answer your enquiry."}
           </p>
         </section>
         <section className="intake-card">
@@ -85,21 +84,18 @@ export default function Intake() {
               <span className="success-icon">
                 <Check size={32} />
               </span>
-              <p className="eyebrow">
-                {publicDemo ? "DEMO ENQUIRY CREATED" : "ENQUIRY RECEIVED"}
-              </p>
               <h2>
-                {publicDemo ? "Your sample is ready." : "It’s in good hands."}
+                {publicDemo ? "Demo enquiry created" : "Thank you"}
               </h2>
               <p>
                 {publicDemo
-                  ? "Open the demo workspace to review its score, edit the response and try simulated delivery. Nothing was submitted to a server."
-                  : "Your enquiry has been saved. We’ll review the details before responding."}
+                  ? "Open the workspace to see its score and the draft reply. Nothing left your browser."
+                  : "We received your enquiry and will reply soon."}
               </p>
               <small>Reference: {receipt}</small>
               {publicDemo && (
                 <Link className="button primary" href="/dashboard/pipeline">
-                  Review demo enquiry <ArrowRight size={16} />
+                  Open demo enquiry <ArrowRight size={16} />
                 </Link>
               )}
               <button
@@ -163,12 +159,12 @@ export default function Intake() {
             >
               <div className="section-heading">
                 <div>
-                  <h2>Tell us about your project</h2>
+                  <h2>Your details</h2>
                   <p className="muted">
-                    A few details now. A better conversation next.
+                    It takes about 3 minutes.
                   </p>
                 </div>
-                <span className="badge neutral">~3 MIN</span>
+                
               </div>
               <div className="form-grid">
                 <label>
@@ -224,7 +220,7 @@ export default function Intake() {
                   <textarea
                     name="enquiry"
                     rows={5}
-                    placeholder="What would you like to achieve? What is happening today, and what should change?"
+                    placeholder="What do you want to achieve?"
                     minLength={20}
                     maxLength={5000}
                     required
@@ -258,7 +254,7 @@ export default function Intake() {
                     type="tel"
                     autoComplete="tel"
                     maxLength={40}
-                    placeholder="If you prefer a call"
+                    placeholder="For a call"
                   />
                 </label>
               </div>
@@ -271,8 +267,7 @@ export default function Intake() {
               <label className="check-label">
                 <input name="consent" type="checkbox" required />{" "}
                 <span>
-                  I agree to be contacted about this enquiry. I can opt out of
-                  follow-ups at any time.
+                  You may contact me about this enquiry. I can opt out at any time.
                 </span>
               </label>
               {error && (
@@ -281,19 +276,18 @@ export default function Intake() {
                 </p>
               )}
               <button className="button primary full" disabled={busy}>
-                {busy ? "Saving your enquiry…" : "Send project enquiry"}
+                {busy ? "Sending…" : "Send enquiry"}
                 <ArrowRight size={18} />
               </button>
               <p className="form-note">
-                Your enquiry stays in a controlled workflow. Follow-ups can be
-                stopped at any time.
+                You can stop follow-ups at any time.
               </p>
             </form>
           )}
         </section>
       </div>
       <footer className="public-footer">
-        ClientFlow AI · Independent portfolio & internal-operations product
+        ClientFlow AI · Independent project
       </footer>
     </main>
   );

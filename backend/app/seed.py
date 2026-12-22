@@ -136,15 +136,15 @@ def seed():
                 lead.status, lead.processed = "NEEDS_REVIEW", False
                 lead.requirements, lead.scoring, lead.score = {}, [], 0
                 lead.category = "manual review"
-                lead.review_reasons = ["Simulated AI provider timeout. Retry processing to recover."]
+                lead.review_reasons = ["Simulated AI timeout. Press Retry."]
                 for msg in db.scalars(select(Message).where(Message.lead_id == lead.id)):
                     db.delete(msg)
                 run = service.make_run(db, lead, "intake", "demo_fixture")
-                service.finish(run, "Simulated AI timeout. Original enquiry preserved.", "ai")
+                service.finish(run, "Simulated AI timeout.", "ai")
                 service.event(db, lead, "ai_extraction_failed", {"error": run.error, "simulated": True})
             if scenario == "crm_failure":
                 opp = db.scalar(select(Opportunity).where(Opportunity.lead_id == lead.id))
-                opp.state, opp.error = "failed", "Simulated CRM outage. Retry to recover."
+                opp.state, opp.error = "failed", "Simulated CRM failure. Press Retry."
                 run = service.make_run(db, lead, "crm_sync", "demo_fixture")
                 service.finish(run, opp.error, "crm")
                 service.event(db, lead, "crm_failed", {"error": opp.error, "simulated": True})
@@ -152,7 +152,7 @@ def seed():
                 msg = db.scalar(select(Message).where(Message.lead_id == lead.id))
                 msg.approval, msg.approved_by = "approved", "demo_seed"
                 if scenario == "email_failure":
-                    msg.state, msg.error = "failed", "Simulated delivery failure. Retry to recover."
+                    msg.state, msg.error = "failed", "Simulated email failure. Press Retry."
                     run = service.make_run(db, lead, "email_delivery", "demo_fixture")
                     service.finish(run, msg.error, "email")
                     service.event(db, lead, "email_failed", {"message_id": msg.id, "error": msg.error, "simulated": True})

@@ -43,7 +43,7 @@ function event(
   detail.events.push({
     id: uid(),
     kind,
-    actor: "demo simulation",
+    actor: "demo",
     created_at: stamp(),
     detail: { simulated: true, ...data },
   });
@@ -65,7 +65,7 @@ function run(
         (x) => x.lead_id === detail.lead.id && x.workflow === workflow,
       ).length + 1,
     error: failed
-      ? "Simulated provider failure. Retry to demonstrate recovery."
+      ? "Simulated failure. Press Retry."
       : null,
     retry_state: failed ? "available" : "none",
     started_at: stamp(),
@@ -96,8 +96,8 @@ function draft(detail: Detail, kind = "initial") {
     id: uid(),
     lead_id: detail.lead.id,
     kind,
-    subject: `${kind === "initial" ? "Your" : "Following up on your"} ${detail.lead.service.toLowerCase()} enquiry`,
-    content: `Hi ${detail.lead.name.split(" ")[0]},\n\nThank you for sharing your project. You mentioned: ${detail.lead.enquiry}\n\n${detail.lead.missing.length ? "Could you clarify your " + detail.lead.missing.join(", ") + "?" : "A short discovery conversation would help us confirm scope and the next step."}\n\nThis is a simulated portfolio response. No email will be sent.\n\nOmar`,
+    subject: `${kind === "initial" ? "Your" : "Following up on your"} ${detail.lead.service} enquiry`,
+    content: `Hi ${detail.lead.name.split(" ")[0]},\n\nThank you for your enquiry. You mentioned: ${detail.lead.enquiry}\n\n${detail.lead.missing.length ? "Could you clarify your " + detail.lead.missing.join(", ") + "?" : "Would you like a short call to go over the details?"}\n\nThis is a demo reply. No email will be sent.\n\nOmar`,
     approval: "pending",
     state: "draft",
     error: null,
@@ -153,7 +153,7 @@ function qualify(state: DemoState, detail: Detail) {
     rule: names[i],
     weight,
     points: Math.round(((weight * values[i]) / total) * 100),
-    reason: "Illustrative browser demo rule",
+    reason: "",
   }));
   lead.score = Math.min(
     100,
@@ -165,10 +165,10 @@ function qualify(state: DemoState, detail: Detail) {
     lead.score = Math.max(0, lead.score - rules.spam_penalty);
   lead.review_reasons = [...lead.missing.map((x) => `Missing ${x}`)];
   if (lead.urgency === "urgent" && rules.review_urgent)
-    lead.review_reasons.push("Urgent request requires human review");
+    lead.review_reasons.push("Urgent, needs a person to check");
   if (lead.probable_duplicate)
     lead.review_reasons.push(
-      "Possible previous enquiry; review before responding",
+      "Possible duplicate, check before you reply",
     );
   lead.category = lead.review_reasons.length
     ? "manual review"
@@ -189,7 +189,7 @@ function qualify(state: DemoState, detail: Detail) {
     summary: lead.enquiry,
     deliverables: [lead.service],
     suggestions: [
-      "Confirm project scope before committing to delivery. This suggestion is simulated.",
+      "Agree on the scope before you commit to a date.",
     ],
   };
   detail.crm = {
@@ -212,7 +212,7 @@ function newDetail(input: Record<string, unknown>): Detail {
     phone: str("phone"),
     company: str("company"),
     website: str("website"),
-    source: "portfolio demo",
+    source: "demo",
     service: str("service"),
     enquiry: str("enquiry"),
     budget: str("budget") || "unspecified",
@@ -250,18 +250,18 @@ function send(state: DemoState, detail: Detail, message: Message) {
     return { ok: true, simulated: true };
   if (stopped(detail.lead) || !detail.lead.consent)
     throw new Error(
-      "Delivery is blocked by this lead's stop conditions or consent.",
+      "This lead has opted out or was stopped, so nothing can be sent.",
     );
   if (
     message.approval !== "approved" ||
     !["draft", "failed"].includes(message.state)
   )
-    throw new Error("Save and approve this draft before simulated delivery.");
+    throw new Error("Save and approve this draft first.");
   if (
     message.kind === "followup_2" &&
     !detail.messages.some((x) => x.kind === "followup_1" && x.state === "sent")
   )
-    throw new Error("Deliver the first follow-up before the final follow-up.");
+    throw new Error("Send the first follow-up before the final one.");
   message.state = "sent";
   message.error = null;
   state.deliveries.push(message.id);
@@ -430,7 +430,7 @@ export function createDemoState(): DemoState {
       detail.messages[0].approval = "approved";
       detail.messages[0].state = "failed";
       detail.messages[0].error =
-        "Simulated email failure; retry from Automation runs.";
+        "Simulated email failure. Retry it from Automation runs.";
       run(state, detail, "email", true);
     }
     if (["contacted", "replied", "booked"].includes(scenario)) {
@@ -479,10 +479,10 @@ export function handleDemoRequest(
       data.honeypot
     )
       throw new Error(
-        "Use valid fictional details, a project description and consent.",
+        "Fill in your details and tick the box.",
       );
     if (![...state.rules.supported_services, "Other"].includes(lead.service))
-      throw new Error("Choose a configured service.");
+      throw new Error("Choose a service.");
     if (
       ![
         "unspecified",
@@ -492,9 +492,9 @@ export function handleDemoRequest(
         "5000-plus",
       ].includes(lead.budget)
     )
-      throw new Error("Choose a valid budget.");
+      throw new Error("Choose a budget.");
     if (lead.contact_method === "phone" && !lead.phone)
-      throw new Error("Phone is required for phone contact.");
+      throw new Error("Add a phone number so we can call.");
     if (lead.website) {
       const url = new URL(lead.website);
       if (
@@ -502,14 +502,14 @@ export function handleDemoRequest(
         url.username ||
         url.password
       )
-        throw new Error("Use an HTTP or HTTPS website without credentials.");
+        throw new Error("Enter a website that starts with http or https.");
     }
     if (
       lead.deadline &&
       (!/^\d{4}-\d{2}-\d{2}$/.test(lead.deadline) ||
         Number.isNaN(Date.parse(lead.deadline)))
     )
-      throw new Error("Choose a valid deadline.");
+      throw new Error("Choose a valid date.");
     const key = extra["Idempotency-Key"] || "";
     if (key.length < 8 || key.length > 100)
       throw new Error("A valid submission key is required.");
@@ -610,7 +610,7 @@ export function handleDemoRequest(
           throw new Error("Rule values are outside their allowed range.");
       }
       if (Number(data.high_threshold) <= Number(data.medium_threshold))
-        throw new Error("High threshold must exceed medium threshold.");
+        throw new Error("The high score must be above the medium score.");
       if (
         !Array.isArray(data.supported_services) ||
         !data.supported_services.length ||
@@ -619,7 +619,7 @@ export function handleDemoRequest(
           (x) => typeof x !== "string" || !x.trim() || x.length > 80,
         )
       )
-        throw new Error("Provide between 1 and 20 valid services.");
+        throw new Error("Add between 1 and 20 services.");
       if (
         !Array.isArray(data.followup_days) ||
         data.followup_days.length !== 2 ||
@@ -628,13 +628,13 @@ export function handleDemoRequest(
         data.followup_days[1] <= data.followup_days[0] ||
         data.followup_days[1] > 90
       )
-        throw new Error("Follow-up days must increase between 1 and 90.");
+        throw new Error("Follow-up days must go up, from 1 to 90.");
       if (
         data.booking_url &&
         (typeof data.booking_url !== "string" ||
           !data.booking_url.startsWith("https://"))
       )
-        throw new Error("Booking URL must use HTTPS.");
+        throw new Error("The booking link must start with https.");
       state.rules = { ...state.rules, ...copy(data) } as Rules;
       // Public demos never enable unattended actions or external notifications.
       state.rules.safe_automation = false;
@@ -644,11 +644,11 @@ export function handleDemoRequest(
       rules: state.rules,
       demo_defaults: true,
       providers: {
-        llm: "browser simulation",
-        crm: "browser-only sample records",
-        email: "simulated; never sent",
+        llm: "Simulated",
+        crm: "Sample records",
+        email: "Simulated",
         slack_configured: false,
-        orchestration: "simulated; n8n runs in the Docker edition",
+        orchestration: "Simulated",
       },
     };
   }
@@ -680,7 +680,7 @@ export function handleDemoRequest(
     const detail = state.details.find((x) => x.lead.id === parts[2]);
     if (!detail)
       throw new Error(
-        "Lead not found. Reset the demo if its saved data is outdated.",
+        "Lead not found. Try resetting the demo.",
       );
     if (method === "GET") return detail;
     if (method === "PATCH") {
@@ -722,7 +722,7 @@ export function handleDemoRequest(
         !data.content.trim() ||
         data.content.length > 10000
       )
-        throw new Error("Provide a subject and response within their limits.");
+        throw new Error("Add a subject and a reply.");
       message.revisions.push({
         subject: message.subject,
         content: message.content,
@@ -734,13 +734,13 @@ export function handleDemoRequest(
       event(detail, "draft_edited");
     } else if (parts[3] === "approve" && method === "POST") {
       if (stopped(detail.lead))
-        throw new Error("This lead's sequence is stopped.");
+        throw new Error("Follow-ups are stopped for this lead.");
       message.approval = "approved";
       event(detail, "draft_approved");
     } else if (parts[3] === "reject" && method === "POST") {
       message.approval = "rejected";
       event(detail, "draft_rejected");
-    } else throw new Error("That action is unavailable in the public demo.");
+    } else throw new Error("Not available in the demo.");
     return message;
   }
   if (
@@ -752,7 +752,7 @@ export function handleDemoRequest(
     const old = state.runs.find((x) => x.id === parts[2]);
     const detail = state.details.find((x) => x.lead.id === old?.lead_id);
     if (!old || !detail || old.status !== "failed")
-      throw new Error("No recoverable run found.");
+      throw new Error("Nothing to retry.");
     if (old.retry_state === "resolved") return { ok: true };
     if (old.workflow === "email") {
       const message = detail.messages.find((x) => x.state === "failed");
@@ -771,7 +771,7 @@ export function handleDemoRequest(
     return { ok: true, simulated: true };
   }
   throw new Error(
-    "This operation is unavailable in the browser demo. Run the Docker edition for the real backend and n8n.",
+    "Not available in the demo. The Docker version has it.",
   );
 }
 
@@ -800,7 +800,7 @@ export async function demoApi<T>(
     localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
   } catch {
     throw new Error(
-      "Browser storage is unavailable or full. Allow site storage, or reset the demo.",
+      "Your browser blocked storage or it is full. Allow it, or reset the demo.",
     );
   }
   return copy(result) as T;

@@ -17,18 +17,17 @@ export default function Login() {
           <Workflow /> ClientFlow <span>AI</span>
         </Link>
         <div>
-          <p className="eyebrow">YOUR OPERATIONS, CONNECTED</p>
           <h1>
-            Less chasing.
-            <br /> More momentum.
+            Reply to every
+            <br /> enquiry.
           </h1>
           <p>
-            Every enquiry, decision and next step.
+            ClientFlow reads and scores each one,
             <br />
-            One clear line from interest to opportunity.
+            then drafts a reply for you to approve.
           </p>
         </div>
-        <small>INDEPENDENT PRODUCT · BUILT FOR REAL WORK</small>
+        <small>Independent project</small>
       </div>
       <div className="auth-form">
         <form
@@ -50,14 +49,11 @@ export default function Login() {
           }}
         >
           <ShieldCheck className="auth-icon" />
-          <p className="eyebrow">
-            {publicDemo ? "EXPLORE THE PRODUCT" : "PRIVATE WORKSPACE"}
-          </p>
-          <h2>{publicDemo ? "Try the workflow." : "Welcome back."}</h2>
+          <h2>{publicDemo ? "Try the demo" : "Welcome back"}</h2>
           <p className="muted">
             {publicDemo
-              ? "Explore fictional enquiries, approve a response and simulate delivery. No account or real email required."
-              : "Sign in to review and control your automations."}
+              ? "Made-up enquiries, no account and no real email."
+              : "Sign in to your workspace."}
           </p>
           {!publicDemo && (
             <>
@@ -78,11 +74,11 @@ export default function Login() {
             </p>
           )}
           <button className="button primary full" disabled={busy}>
-            {busy ? "Opening…" : publicDemo ? "Explore demo" : "Open workspace"}
+            {busy ? "Opening…" : publicDemo ? "Open demo" : "Open workspace"}
             <ArrowRight size={18} />
           </button>
           <Link href="/intake" className="text-link">
-            View public enquiry form ↗
+            See the enquiry form ↗
           </Link>
         </form>
       </div>

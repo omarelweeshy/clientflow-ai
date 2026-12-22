@@ -117,11 +117,11 @@ def intake(body: Intake, request: Request, db: Session = Depends(get_db)):
     security.limit_client(request, "intake", per_client=60, backstop=2000, window=3600)
     security.rate_limit("email:" + str(body.email).lower(), 10, 3600)
     if body.honeypot:
-        raise HTTPException(422, "Submission could not be accepted")
+        raise HTTPException(422, "We could not accept this enquiry")
     if body.service not in service.settings(db)["supported_services"] + ["Other"]:
-        raise HTTPException(422, "Choose a configured service")
+        raise HTTPException(422, "Choose a service")
     if body.contact_method == "phone" and not body.phone:
-        raise HTTPException(422, "Phone is required for phone contact")
+        raise HTTPException(422, "Add a phone number so we can call")
     key = request.headers.get("idempotency-key", "")
     if not 8 <= len(key) <= 100:
         raise HTTPException(400, "Provide an Idempotency-Key between 8 and 100 characters")
@@ -137,7 +137,7 @@ def intake(body: Intake, request: Request, db: Session = Depends(get_db)):
     if not duplicate and config.ORCHESTRATION_MODE == "app":
         service.process(db, lead.id)
     # Uniform receipt avoids exposing someone else's lead identifier or duplicate state.
-    return {"received": True, "correlation_id": correlation, "message": "Your enquiry was received. We will review it and respond."}
+    return {"received": True, "correlation_id": correlation, "message": "We received your enquiry and will reply soon."}
 
 
 def serialize(row):
@@ -263,7 +263,7 @@ def edit_message(message_id: str, body: EditMessage, db: Session = Depends(get_d
     lead = service.locked_lead(db, ref.lead_id)
     msg = db.scalar(select(Message).where(Message.id == message_id).with_for_update().execution_options(populate_existing=True))
     if msg.state in ["sent", "unknown", "sending"]:
-        raise HTTPException(409, "Cannot edit a delivered or uncertain message")
+        raise HTTPException(409, "A sent message cannot be edited")
     msg.revisions = msg.revisions + [{"content": msg.content, "subject": msg.subject, "at": now().isoformat(), "actor": "admin"}]
     msg.content, msg.subject = body.content, body.subject
     msg.approval, msg.approved_by = "pending", None
@@ -341,7 +341,7 @@ def get_settings(db: Session = Depends(get_db)):
 @app.put("/admin/settings", dependencies=[Depends(security.admin)])
 def put_settings(body: SettingsBody, db: Session = Depends(get_db)):
     if body.medium_threshold >= body.high_threshold:
-        raise HTTPException(422, "Medium threshold must be below high threshold")
+        raise HTTPException(422, "The medium score must be below the high score")
     value = body.model_dump()
     detail = {"safe_automation": body.safe_automation}
     row = db.get(Setting, "business")
@@ -480,4 +480,4 @@ async def opt_out(request: Request, db: Session = Depends(get_db)):
     service.event(db, lead, "status_changed", {"opted_out": True}, "prospect")
     service.cancel_followups(db, lead)
     db.commit()
-    return PlainTextResponse("You have opted out. No further project follow-ups will be sent.")
+    return PlainTextResponse("You have opted out. We will not send more follow-ups.")

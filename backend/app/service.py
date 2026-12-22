@@ -15,13 +15,13 @@ logger = get_logger("clientflow.service")
 # Stage -> (operator-safe run error, error category). The recorded cause must
 # describe the step that actually failed, not the first step that was attempted.
 STAGE_FAILURES = {
-    "extraction": ("AI extraction failed or returned invalid structured output.", "ai"),
-    "qualification": ("Qualification could not be calculated. Inspect the extracted requirements.", "qualification"),
-    "crm_sync": ("CRM synchronization step failed before completion.", "crm"),
-    "response_draft": ("Response draft could not be prepared.", "draft"),
-    "notification": ("Notification failed. Check Slack configuration.", "notification"),
-    "delivery": ("Automated delivery failed after approval. Inspect the message.", "email"),
-    "persist": ("Processing could not be saved. Retry the lead.", "database"),
+    "extraction": ("The AI could not read this enquiry.", "ai"),
+    "qualification": ("The score could not be calculated. Check the details.", "qualification"),
+    "crm_sync": ("The CRM update failed.", "crm"),
+    "response_draft": ("The draft reply could not be created.", "draft"),
+    "notification": ("Slack notification failed. Check its settings.", "notification"),
+    "delivery": ("Sending failed after approval. Check the message.", "email"),
+    "persist": ("Could not save. Retry the lead.", "database"),
 }
 
 
@@ -167,15 +167,15 @@ def qualify(lead, rules):
         breakdown.append({"rule": "Spam indicators", "weight": rules["spam_penalty"], "points": -rules["spam_penalty"], "reason": "Known solicitation phrase"})
     review = []
     if lead.service not in rules["supported_services"]:
-        review.append("Requested service requires scope and availability review")
+        review.append("Service not on your list")
     if lead.probable_duplicate:
-        review.append("Probable duplicate: inspect previous opportunity")
+        review.append("Possible duplicate, check the earlier enquiry")
     if lead.urgency == "urgent" and rules["review_urgent"]:
-        review.append("Urgent request: confirm availability manually")
+        review.append("Urgent, check you have time")
     if lead.missing:
-        review.append("Missing information requires clarification")
+        review.append("Some details are missing")
     if rules["allowed_countries"] and not lead.country:
-        review.append("Geographic availability needs confirmation")
+        review.append("Country not on your list")
     score = max(0, min(100, score))
     category = "manual review" if review else "high" if score >= rules["high_threshold"] else "medium" if score >= rules["medium_threshold"] else "low"
     lead.score, lead.scoring, lead.category, lead.review_reasons = score, breakdown, category, review
@@ -205,7 +205,7 @@ def sync_crm(db, lead, trigger="intake"):
         event(db, lead, "crm_synchronized", {"provider": config.CRM_PROVIDER})
     except Exception:
         log_exception(logger, "crm sync failed", lead_id=lead.id, provider=config.CRM_PROVIDER, run_id=run.id, trigger=trigger)
-        opp.state, opp.error = "failed", "CRM provider request failed. Check configuration and retry."
+        opp.state, opp.error = "failed", "The CRM did not respond. Check its settings and retry."
         finish(run, opp.error, "crm")
         event(db, lead, "crm_failed", {"error": opp.error})
     return opp
@@ -213,10 +213,10 @@ def sync_crm(db, lead, trigger="intake"):
 
 def draft_content(lead, rules, followup=False):
     if followup:
-        return f"Hello {lead.name},\n\nFollowing up on your {lead.service.lower()} enquiry. Are you still considering this project? If so, please share any scope updates.\n\nThere is no need to reply if this is no longer relevant. You can opt out through the link below.\n\nOmar"
+        return f"Hello {lead.name},\n\nI am following up on your {lead.service} enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply. You can also opt out with the link below.\n\nOmar"
     clarification = "\n".join(f"- Could you confirm your {field.lower()}?" for field in lead.missing)
-    booking = f"\nIf useful, choose a discovery call here: {rules['booking_url']}" if lead.category == "high" and rules["booking_url"] else ""
-    return f"Hello {lead.name},\n\nThank you for your enquiry about {lead.service.lower()}. You described:\n“{lead.enquiry[:650]}”\n\nSuggested next step: confirm the project scope and acceptance criteria before an estimate.\n{clarification}{booking}\n\nThis is a discovery response, not a quote or commitment to availability.\n\nOmar"
+    booking = f"\nYou can book a call here: {rules['booking_url']}" if lead.category == "high" and rules["booking_url"] else ""
+    return f"Hello {lead.name},\n\nThank you for your enquiry about {lead.service}. You wrote:\n“{lead.enquiry[:650]}”\n\nThe next step is to agree on the scope, then I can send an estimate.\n{clarification}{booking}\n\nThis is a first reply, not a quote.\n\nOmar"
 
 
 def process(db, lead_id, trigger="intake"):
@@ -259,7 +259,7 @@ def process(db, lead_id, trigger="intake"):
                 resolve_previous(db, notification)
             except Exception:
                 log_exception(logger, "slack notification failed", lead_id=lead.id, run_id=notification.id)
-                finish(notification, "Notification failed. Check Slack configuration.", "notification")
+                finish(notification, "Slack notification failed. Check its settings.", "notification")
         stage = "delivery"
         if rules["safe_automation"] and lead.category == "high" and lead.consent and not lead.opted_out:
             message.approval, message.approved_by = "approved", "safe-automation"
@@ -346,7 +346,7 @@ def reap_stuck_sending(db, older_than_seconds=300, at=None):
             continue
         lead = locked_lead(db, msg.lead_id)
         msg.state = "unknown"
-        msg.error = "Delivery uncertain: the sending process did not report an outcome. Reconcile with the provider."
+        msg.error = "Not sure if this was sent. Check with your email provider."
         event(db, lead, "delivery_uncertain", {"message_id": msg.id, "reason": "sending_timed_out"})
         log(logger, logging.WARNING, "aged a stuck send intent into unknown", message_id=msg.id, lead_id=lead.id)
         moved += 1
@@ -397,9 +397,9 @@ def send(db, message_id, actor="admin"):
     if msg.state == "sent":
         return msg
     if msg.state in ["unknown", "sending"]:
-        raise HTTPException(409, "Delivery may have occurred. Reconcile with the provider before retrying.")
+        raise HTTPException(409, "This may have been sent already. Check with your email provider first.")
     if msg.approval != "approved":
-        raise HTTPException(409, "Human approval is required before sending")
+        raise HTTPException(409, "Approve this message before sending")
     if stop_reason(lead):
         raise HTTPException(409, "Delivery blocked: " + stop_reason(lead))
     run = make_run(db, lead, "email_delivery", actor)
@@ -432,7 +432,7 @@ def send(db, message_id, actor="admin"):
         msg = db.get(Message, message_id)
         msg.state = "unknown" if config.EMAIL_PROVIDER == "smtp" else "failed"
         msg.error = (
-            "Delivery uncertain: reconcile with SMTP before retry." if msg.state == "unknown" else "Email delivery failed. Retry after checking configuration."
+            "Not sure if this was sent. Check with your email provider first." if msg.state == "unknown" else "The email failed. Check its settings and retry."
         )
         run = db.get(Run, run.id) or make_run(db, lead, "email_delivery", actor)
         run.sanitized_input = {"lead_id": lead.id, "message_id": msg.id}
@@ -525,7 +525,7 @@ def retry_run(db, run_id):
             resolve_previous(db, new)
         except Exception:
             log_exception(logger, "slack notification retry failed", lead_id=lead.id, run_id=new.id)
-            finish(new, "Notification failed. Check Slack configuration.", "notification")
+            finish(new, "Slack notification failed. Check its settings.", "notification")
         db.commit()
     return lead
 
