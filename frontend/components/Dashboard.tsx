@@ -862,7 +862,7 @@ function LeadTable({
 }) {
   return (
     <div className="table-scroll">
-      <table>
+      <table className="lead-table">
         <thead>
           <tr>
             <th>Prospect</th>
@@ -891,7 +891,7 @@ function LeadTable({
                   </span>
                 </Link>
               </td>
-              <td>
+              <td className="project-cell">
                 <b className="service-name">{lead.service}</b>
                 <small>
                   {lead.source}
@@ -900,7 +900,7 @@ function LeadTable({
                   )}
                 </small>
               </td>
-              <td>
+              <td className="score-cell">
                 <span
                   className={`score-number ${lead.score >= 70 ? "green" : lead.score < 40 ? "muted" : "amber"}`}
                 >
@@ -908,11 +908,11 @@ function LeadTable({
                   <small>/100</small>
                 </span>
               </td>
-              <td>
+              <td className="stage-cell">
                 <Badge value={lead.status} />
               </td>
               <td className="date-cell">{date(lead.created_at)}</td>
-              <td>
+              <td className="open-cell">
                 <Link
                   className="icon-button"
                   aria-label={`Open ${lead.name}`}
