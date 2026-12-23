@@ -470,7 +470,7 @@ async def opt_out(request: Request, db: Session = Depends(get_db)):
     from urllib.parse import parse_qs
     from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
-    token = parse_qs((await request.body()).decode()).get("token", [""])[0]
+    token = parse_qs((await request.body()).decode(errors="replace")).get("token", [""])[0]
     try:
         lead_id = URLSafeTimedSerializer(config.SESSION_SECRET, salt="opt-out").loads(token, max_age=31536000)
     except (BadSignature, SignatureExpired):

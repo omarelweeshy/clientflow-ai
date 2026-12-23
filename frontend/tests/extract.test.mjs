@@ -119,5 +119,6 @@ test("lead list exports as CSV that Excel opens safely", () => {
   assert.match(csv, /كريم/);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
   assert.match(csv, /'\+20 100/);
+  assert.match(leadsCsv([{ name: "  =1+1" }]), /'  =1\+1/);
   assert.equal(csv.trimEnd().split("\r\n").length, 2);
 });

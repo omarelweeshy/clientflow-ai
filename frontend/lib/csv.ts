@@ -20,7 +20,9 @@ const columns: [string, (lead: Lead) => string | number][] = [
 function cell(value: string | number | null | undefined) {
   const text = String(value ?? "");
   const safe =
-    typeof value !== "number" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    typeof value !== "number" && /^(?:[\t\r]|\s*[=+\-@＝＋－＠])/.test(text)
+      ? `'${text}`
+      : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
