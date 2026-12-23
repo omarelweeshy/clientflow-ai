@@ -37,6 +37,21 @@ def get_message():
         return db.scalar(select(Message).where(Message.kind == "initial"))
 
 
+def test_reply_is_written_in_the_language_of_the_enquiry(client):
+    enquiry = "عايزين شات بوت يرد على العملاء على واتساب ويحول الطلبات للفريق."
+    assert submit(client, name="كريم حسن", enquiry=enquiry, budget="unspecified").status_code in (200, 201, 202)
+    message = get_message()
+    assert message.subject == "طلبك بخصوص الأتمتة بالذكاء الاصطناعي"
+    assert message.content.startswith("أهلًا كريم حسن،")
+    assert "الميزانية" in message.content and "Hello" not in message.content
+    lead = get_lead()
+    followup = service.draft_content(lead, {"booking_url": ""}, True)
+    assert followup.startswith("أهلًا كريم حسن،") and "هل ما زلت مهتمًا" in followup
+    # A mostly English message with an Arabic name in it still gets an English reply.
+    assert not service.wrote_in_arabic("We need help with our site, ask for كريم")
+    assert not service.wrote_in_arabic("")
+
+
 def test_valid_intake_is_stored_processed_and_scored(client):
     assert submit(client).status_code == 201
     with SessionLocal() as db:

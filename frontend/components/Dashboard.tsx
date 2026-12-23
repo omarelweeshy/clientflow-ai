@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { leadsCsv } from "@/lib/csv";
 import { filterLeads } from "@/lib/filter";
 import {
   Activity,
@@ -16,11 +17,13 @@ import {
   CircleHelp,
   ClipboardCheck,
   Clock3,
+  Download,
   ExternalLink,
   Filter,
   GitBranch,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   MoreHorizontal,
   Play,
@@ -667,7 +670,15 @@ export default function Dashboard({ view }: { view: string[] }) {
                     </label>
                   </div>
                   <div className="table-caption">
-                    {filtered.length} leads
+                    {filtered.length} {filtered.length === 1 ? "lead" : "leads"}
+                    <button
+                      className="button small"
+                      disabled={!filtered.length}
+                      onClick={() => downloadLeads(filtered)}
+                    >
+                      <Download size={15} />
+                      Download CSV
+                    </button>
                   </div>
                   <LeadTable leads={filtered} failedIds={failedLeadIds} />
                 </section>
@@ -700,10 +711,11 @@ export default function Dashboard({ view }: { view: string[] }) {
                             </div>
                             <Badge value={msg.lead?.category || "pending"} />
                           </div>
-                          <p className="draft-context">{msg.lead?.enquiry}</p>
+                          <p className="draft-context" dir="auto">{msg.lead?.enquiry}</p>
                           <MessageEditor
                             key={`${msg.id}-${msg.revisions.length}-${msg.approval}-${msg.state}`}
                             message={msg}
+                            to={msg.lead?.email}
                             busy={busy}
                             action={action}
                           />
@@ -842,6 +854,17 @@ export default function Dashboard({ view }: { view: string[] }) {
       </div>
     </div>
   );
+}
+
+function downloadLeads(leads: Lead[]) {
+  const url = URL.createObjectURL(
+    new Blob([leadsCsv(leads)], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function LeadTable({
@@ -1001,7 +1024,7 @@ function LeadWorkspace({
               </span>
             </div>
             <div className="timeline">
-              {detail.events.map((event, i) => (
+              {detail.events.map((event) => (
                 <div className="timeline-item" key={event.id}>
                   <div
                     className={`timeline-dot ${event.kind.includes("failed") ? "failed" : event.kind.includes("approved") ? "approval" : ""}`}
@@ -1023,10 +1046,11 @@ function LeadWorkspace({
                     </div>
                     <p>
                       {Object.entries(event.detail)
-                        .filter(([k]) => k !== "simulated")
+                        // Internal IDs mean nothing to a reader.
+                        .filter(([k]) => k !== "simulated" && !k.endsWith("_id"))
                         .map(
                           ([k, v]) =>
-                            `${human(k)}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`,
+                            `${human(k)}: ${typeof v === "boolean" ? (v ? "yes" : "no") : typeof v === "object" ? JSON.stringify(v) : String(v)}`,
                         )
                         .join(" · ") ||
                         "Saved."}
@@ -1051,6 +1075,7 @@ function LeadWorkspace({
                 <MessageEditor
                   key={`${msg.id}-${msg.revisions.length}-${msg.approval}-${msg.state}`}
                   message={msg}
+                  to={lead.email}
                   busy={busy}
                   action={action}
                 />
@@ -1275,10 +1300,12 @@ function LeadWorkspace({
 
 function MessageEditor({
   message,
+  to,
   busy,
   action,
 }: {
   message: Message;
+  to?: string;
   busy: boolean;
   action: Action;
 }) {
@@ -1299,6 +1326,7 @@ function MessageEditor({
         Subject
         <input
           value={subject}
+          dir="auto"
           onChange={(e) => setSubject(e.target.value)}
           disabled={locked}
         />
@@ -1307,6 +1335,7 @@ function MessageEditor({
         Reply
         <textarea
           rows={9}
+          dir="auto"
           value={content}
           onChange={(e) => setContent(e.target.value)}
           disabled={locked}
@@ -1376,12 +1405,22 @@ function MessageEditor({
                 Send approved
               </button>
             )}
+            {/* The demo cannot send, so an approved reply can open in your own email app. */}
+            {publicDemo && to && message.approval === "approved" && !dirty && (
+              <a
+                className="button"
+                href={`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(message.subject)}&body=${encodeURIComponent(message.content.replace(/\r?\n/g, "\r\n"))}`}
+              >
+                <Mail size={16} />
+                Open in email
+              </a>
+            )}
           </>
         )}
       </div>
       <p className="draft-provenance">
-        
-        {message.revisions.length} edits{" "}
+        {message.revisions.length}{" "}
+        {message.revisions.length === 1 ? "edit" : "edits"}{" "}
         <button className="text-link" onClick={() => setRevisions(!revisions)}>
           {revisions ? "Hide history" : "Revision history"}
         </button>

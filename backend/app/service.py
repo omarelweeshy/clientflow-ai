@@ -211,7 +211,38 @@ def sync_crm(db, lead, trigger="intake"):
     return opp
 
 
+ARABIC = {
+    "AI automation": "الأتمتة بالذكاء الاصطناعي", "Workflow integration": "ربط الأنظمة", "Dashboard development": "لوحة التحكم",
+    "Document intelligence": "البحث في المستندات", "Custom internal tool": "الأداة الداخلية",
+}
+
+
+def wrote_in_arabic(text):
+    letters = [c for c in text if c.isalpha()]
+    return sum("\u0621" <= c <= "\u064a" for c in letters) * 2 > len(letters)
+
+
+def draft_content_ar(lead, rules, followup):
+    about = f" بخصوص {ARABIC[lead.service]}" if lead.service in ARABIC else ""
+    if followup:
+        return f"أهلًا {lead.name}،\n\nأتابع معك طلبك{about}. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد. يمكنك أيضًا إيقاف الرسائل من الرابط بالأسفل.\n\nعمر"
+    # Field names can come from a model, so match on the word and not the whole label.
+    asked = ["الميزانية" if "budget" in f.lower() else "الموعد المطلوب" if "deadline" in f.lower() else "تفاصيل نشاطك" for f in lead.missing]
+    clarification = f"\n\nممكن توضح لي {' و'.join(dict.fromkeys(asked))}؟" if asked else ""
+    booking = f"\n\nيمكنك حجز مكالمة من هنا: {rules['booking_url']}" if lead.category == "high" and rules["booking_url"] else ""
+    return f"أهلًا {lead.name}،\n\nشكرًا على رسالتك{about}.\n\nالخطوة التالية أن نتفق على المطلوب، ثم أرسل لك تقديرًا للتكلفة.{clarification}{booking}\n\nهذا رد أول وليس عرض سعر.\n\nعمر"
+
+
+def draft_subject(lead, followup=False):
+    if wrote_in_arabic(lead.enquiry):
+        about = f" بخصوص {ARABIC[lead.service]}" if lead.service in ARABIC else ""
+        return f"متابعة لطلبك{about}" if followup else f"طلبك{about}"
+    return f"Following up: {lead.service}" if followup else f"Your {lead.service} enquiry"
+
+
 def draft_content(lead, rules, followup=False):
+    if wrote_in_arabic(lead.enquiry):
+        return draft_content_ar(lead, rules, followup)
     if followup:
         return f"Hello {lead.name},\n\nI am following up on your {lead.service} enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply. You can also opt out with the link below.\n\nOmar"
     clarification = "\n".join(f"- Could you confirm your {field.lower()}?" for field in lead.missing)
@@ -242,7 +273,7 @@ def process(db, lead_id, trigger="intake"):
         stage = "response_draft"
         message = db.scalar(select(Message).where(Message.lead_id == lead.id, Message.kind == "initial"))
         if not message:
-            message = Message(lead_id=lead.id, subject=f"Your {lead.service} enquiry", content=draft_content(lead, settings(db)), provider="template")
+            message = Message(lead_id=lead.id, subject=draft_subject(lead), content=draft_content(lead, settings(db)), provider="template")
             db.add(message)
             db.flush()
             event(db, lead, "response_generated", {"message_id": message.id, "prompt_version": message.prompt_version})
@@ -409,7 +440,7 @@ def send(db, message_id, actor="admin"):
             from itsdangerous import URLSafeTimedSerializer
 
             token = URLSafeTimedSerializer(config.SESSION_SECRET, salt="opt-out").dumps(lead.id)
-            msg.content += f"\n\nStop project follow-ups: {config.PUBLIC_ORIGIN}/api/public/opt-out?token={token}"
+            msg.content += f"\n\n{'لإيقاف رسائل المتابعة' if wrote_in_arabic(lead.enquiry) else 'Stop project follow-ups'}: {config.PUBLIC_ORIGIN}/api/public/opt-out?token={token}"
         if config.EMAIL_PROVIDER == "mock":
             provider_id = "mock-" + msg.id
             db.add(Delivery(message_id=msg.id, provider_id=provider_id))
@@ -482,7 +513,7 @@ def prepare_followup(db, followup_id):
         followup.attempts += 1
         kind = f"followup_{followup.position}"
         if not db.scalar(select(Message).where(Message.lead_id == lead.id, Message.kind == kind)):
-            db.add(Message(lead_id=lead.id, kind=kind, subject=f"Following up: {lead.service}", content=draft_content(lead, settings(db), True)))
+            db.add(Message(lead_id=lead.id, kind=kind, subject=draft_subject(lead, True), content=draft_content(lead, settings(db), True)))
             event(db, lead, "response_generated", {"type": kind})
         followup.state = "pending_approval"
         finish(run)

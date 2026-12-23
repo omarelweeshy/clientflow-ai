@@ -3,6 +3,7 @@ import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Workflow, LockKeyhole } from "lucide-react";
 import { api } from "@/lib/api";
+import { extractEnquiry, type Extracted } from "@/lib/extract";
 const publicDemo = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 const defaultServices = [
   "AI automation",
@@ -11,6 +12,16 @@ const defaultServices = [
   "Document intelligence",
   "Custom internal tool",
   "Other",
+];
+const fieldNames: [keyof Extracted, string][] = [
+  ["name", "name"],
+  ["email", "email"],
+  ["company", "company"],
+  ["website", "website"],
+  ["service", "service"],
+  ["budget", "budget"],
+  ["deadline", "deadline"],
+  ["phone", "phone"],
 ];
 export default function Intake() {
   const [services, setServices] = useState(defaultServices);
@@ -22,6 +33,29 @@ export default function Intake() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [receipt, setReceipt] = useState("");
+  const [pasted, setPasted] = useState(""),
+    [filled, setFilled] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  function fill() {
+    const found = extractEnquiry(pasted, services);
+    const set = (name: string, value: string) => {
+      const field = form.current?.elements.namedItem(name);
+      if (
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLSelectElement ||
+        field instanceof HTMLTextAreaElement
+      )
+        field.value = value;
+    };
+    set("enquiry", found.enquiry);
+    const names = fieldNames.filter(([key]) => found[key]);
+    for (const [key] of names) set(key, String(found[key]));
+    setFilled(
+      names.length
+        ? `Filled in: ${names.map(([, label]) => label).join(", ")}. Check it before you send.`
+        : "Only the project description was filled in. Add the rest below.",
+    );
+  }
   const submission = useRef<{
     key: string;
     correlation: string;
@@ -110,6 +144,7 @@ export default function Intake() {
             </div>
           ) : (
             <form
+              ref={form}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
@@ -164,8 +199,31 @@ export default function Intake() {
                     It takes about 3 minutes.
                   </p>
                 </div>
-                
               </div>
+              <details className="paste-box">
+                <summary>Have an email or chat message? Paste it</summary>
+                <label>
+                  Message, in English or Arabic
+                  <textarea
+                    rows={5}
+                    dir="auto"
+                    maxLength={5000}
+                    value={pasted}
+                    onChange={(e) => setPasted(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={!pasted.trim()}
+                  onClick={fill}
+                >
+                  Fill the form
+                </button>
+                <p className="form-note" role="status">
+                  {filled}
+                </p>
+              </details>
               <div className="form-grid">
                 <label>
                   Full name <span>*</span>
@@ -219,6 +277,7 @@ export default function Intake() {
                   Describe your project <span>*</span>
                   <textarea
                     name="enquiry"
+                    dir="auto"
                     rows={5}
                     placeholder="What do you want to achieve?"
                     minLength={20}

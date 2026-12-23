@@ -90,14 +90,61 @@ function cancel(detail: Detail) {
     }
   }
 }
+const arabicNames: Record<string, string> = {
+  "AI automation": "الأتمتة بالذكاء الاصطناعي",
+  "Workflow integration": "ربط الأنظمة",
+  "Dashboard development": "لوحة التحكم",
+  "Document intelligence": "البحث في المستندات",
+  "Custom internal tool": "الأداة الداخلية",
+  "business context": "اسم الشركة",
+  budget: "الميزانية",
+  deadline: "الموعد المطلوب",
+};
+/** Replies in the language the person wrote in. */
+export function draftText(lead: Lead, kind: string) {
+  const letters = lead.enquiry.match(/\p{L}/gu) ?? [];
+  const arabic = letters.filter((x) => /[\u0621-\u064A]/.test(x)).length;
+  const first = lead.name.split(" ")[0];
+  if (arabic * 2 > letters.length) {
+    const about = arabicNames[lead.service]
+      ? ` بخصوص ${arabicNames[lead.service]}`
+      : "";
+    if (kind !== "initial")
+      return {
+        subject: `متابعة لطلبك${about}`,
+        content: `أهلًا ${first}،\n\nأتابع معك طلبك${about}. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد.\n\nعمر`,
+      };
+    return {
+      subject: `طلبك${about}`,
+      content: `أهلًا ${first}،\n\nشكرًا على رسالتك${about}.\n\n${
+        lead.missing.length
+          ? `ممكن توضح لي ${lead.missing.map((x) => arabicNames[x] ?? x).join(" و")}؟`
+          : "هل يناسبك اتصال قصير نراجع فيه التفاصيل؟"
+      }\n\nعمر`,
+    };
+  }
+  const about = lead.service === "Other" ? "your enquiry" : `your ${lead.service} enquiry`;
+  if (kind !== "initial")
+    return {
+      subject: `Following up on ${about}`,
+      content: `Hi ${first},\n\nI am following up on ${about}. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar`,
+    };
+  return {
+    subject: about[0].toUpperCase() + about.slice(1),
+    content: `Hi ${first},\n\nThank you for ${about}.\n\n${
+      lead.missing.length
+        ? `Could you tell me your ${lead.missing.map((x) => (x === "business context" ? "company name" : x)).join(" and ")}?`
+        : "Would you like a short call to go over the details?"
+    }\n\nOmar`,
+  };
+}
 function draft(detail: Detail, kind = "initial") {
   if (detail.messages.some((x) => x.kind === kind)) return;
   detail.messages.push({
     id: uid(),
     lead_id: detail.lead.id,
     kind,
-    subject: `${kind === "initial" ? "Your" : "Following up on your"} ${detail.lead.service} enquiry`,
-    content: `Hi ${detail.lead.name.split(" ")[0]},\n\nThank you for your enquiry. You mentioned: ${detail.lead.enquiry}\n\n${detail.lead.missing.length ? "Could you clarify your " + detail.lead.missing.join(", ") + "?" : "Would you like a short call to go over the details?"}\n\nThis is a demo reply. No email will be sent.\n\nOmar`,
+    ...draftText(detail.lead, kind),
     approval: "pending",
     state: "draft",
     error: null,

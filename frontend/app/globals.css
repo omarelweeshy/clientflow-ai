@@ -784,6 +784,10 @@ small {
   color: #8a968e;
   font-size: 12px;
   padding-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 table {
   width: 100%;
@@ -2525,4 +2529,28 @@ thead {
   .lead-table .open-cell { position: absolute; inset: 0; }
   .lead-table .open-cell a { display: block; width: 100%; height: 100%; border-radius: 0; background: none; border: 0; }
   .lead-table .open-cell a svg { display: none; }
+}
+.paste-box {
+  border: 1px solid #dfe5e1;
+  border-radius: 8px;
+  padding: 0 16px;
+  margin-bottom: 22px;
+}
+.paste-box summary {
+  cursor: pointer;
+  padding: 13px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.paste-box label {
+  display: block;
+}
+.paste-box textarea {
+  width: 100%;
+  margin: 6px 0 12px;
+}
+.paste-box .form-note {
+  text-align: start;
+  margin: 10px 0 14px;
+  min-height: 18px;
 }

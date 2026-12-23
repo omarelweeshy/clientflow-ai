@@ -18,7 +18,7 @@ The flag must be present **during the build**. Next.js embeds public environment
 
 ## Behavior and limits
 
-Visitors can inspect sample leads, submit fictional enquiries, edit and approve drafts, simulate delivery, check due follow-ups, record replies and retry simulated failures. Revisions reset approval; repeated delivery does not create another simulated delivery; stop conditions cancel future steps.
+Visitors can inspect sample leads, submit fictional enquiries, edit and approve drafts, simulate delivery, check due follow-ups, record replies and retry simulated failures. They can also paste an email or chat message, in English or Arabic, to fill the enquiry form (`lib/extract.ts`, plain rules, no AI), download the lead list as CSV, and open an approved reply in their own email app. Revisions reset approval; repeated delivery does not create another simulated delivery; stop conditions cancel future steps.
 
 Changes are saved to this origin's browser local storage. They are separate for each browser profile and shared across tabs in that profile. They are not private encrypted storage: use fictional data only. A persistent banner explains the simulation and offers a reset with confirmation. Clearing site storage also removes changes. The demo supports at most 100 leads before a reset is required.
 
