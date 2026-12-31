@@ -13,7 +13,7 @@ docker compose exec -T api python -m app.seed
 Assert-Command
 docker compose exec -T n8n n8n import:workflow --separate --input=/workflows
 Assert-Command
-foreach ($workflowId in @('clientflow01','clientflow02','clientflow03','clientflow04','clientflow05')) {
+foreach ($workflowId in @('clientflow01','clientflow02','clientflow03','clientflow04','clientflow05','clientflow06')) {
     docker compose exec -T n8n n8n publish:workflow "--id=$workflowId"
     Assert-Command
 }

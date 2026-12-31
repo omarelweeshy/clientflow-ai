@@ -10,14 +10,14 @@ Every response carries `X-Correlation-ID`, matching the identifier on each struc
 |---|---|---|
 | Public | `POST /public/intake` | Strict intake; `Idempotency-Key` required, optional UUID `X-Correlation-ID` |
 | Public | `GET /public/config` | Service and budget options |
-| Public | `GET`, `POST /public/opt-out` | Signed expiring link; explicit POST confirmation stops future delivery |
+| Public | `GET`, `POST /public/opt-out` | Signed expiring link, in the language of the enquiry; explicit POST confirmation stops future delivery |
 | Auth | `POST /auth/login` | Password verification, origin check, HTTP-only cookie |
 | Admin | `GET /auth/session`, `POST /auth/logout` | Session CSRF token / logout |
 | Admin | `GET /admin/overview` | Metrics derived from persisted state |
 | Admin | `GET /admin/leads`, `GET /admin/leads/{id}` | Pipeline and complete context/history |
-| Admin | `PATCH /admin/leads/{id}` | Status, owner, reply, pause and opt-out |
+| Admin | `PATCH /admin/leads/{id}` | Status, owner, reply, pause and opt-out. Undoing a pause or a reply brings the follow-ups back; an opt-out stays |
 | Admin | `POST /admin/leads/{id}/retry` | Retry an unprocessed enquiry |
-| Admin | `GET /admin/messages` | Pending approval queue |
+| Admin | `GET /admin/messages` | Drafts that can still go out: waiting for approval, or approved and not sent |
 | Admin | `GET /admin/messages/unresolved` | Deliveries whose outcome is unknown and need reconciliation |
 | Admin | `POST /admin/messages/{id}/reconcile` | Record the operator's finding: `delivered` or `not_delivered` |
 | Admin | `PATCH /admin/messages/{id}` | Save a revision and reset approval |

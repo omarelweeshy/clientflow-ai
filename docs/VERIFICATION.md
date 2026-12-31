@@ -7,6 +7,27 @@ Verified locally on Windows with Docker Desktop Linux containers, 2026-10-09. Th
 > state at that time, not as current totals. A later run covering the hardening
 > work is recorded in the section immediately below.
 
+## Verification, 2026-12-31
+
+Run on Windows with Python 3.13, Node 24 and a throwaway PostgreSQL 16, on the
+versions in `backend/requirements.txt` and `frontend/package-lock.json`.
+
+| Check | Result |
+|---|---|
+| Backend tests, PostgreSQL | 116 passed |
+| Backend tests, SQLite | 114 passed, 2 skipped (both require PostgreSQL) |
+| New backend tests on the previous code | 25 of the 28 in `test_real_world.py` failed, which is what they are for |
+| Frontend | lint, typecheck and 52 tests pass; both production builds succeed |
+| Shared rules | the app and the browser demo give the same 22 answers in `examples/scoring-cases.json` |
+| Migrations | upgrade, downgrade to base and upgrade again; `alembic check` finds nothing left to generate |
+| Repository scripts | `check_exports.py`, `scan_secrets.py` and `ruff` pass; `configure.py` tried on a copy |
+| Real app in a browser | form to sent reply on desktop and phone, an Arabic phone enquiry, an uncertain delivery answered both ways, a pause taken back, settings typed by hand, the Arabic opt-out page, and the server stopped while signed in |
+| Browser demo | the same workflow, plus 36 views on desktop and phone with no accessibility issue |
+| Package audit | `npm audit` reports 0 |
+
+Not covered: live SMTP, HubSpot, Ollama or Slack, the n8n containers (their
+exports are unchanged), load testing, screen readers and real phones.
+
 ## Production-hardening verification, 2026-10-19
 
 Verified on Windows with Docker Desktop, against the rebuilt Compose stack and

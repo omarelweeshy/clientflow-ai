@@ -28,9 +28,11 @@ case "$MODE" in
     # shellcheck disable=SC2064
     trap "docker rm -f $NAME >/dev/null 2>&1 || true" EXIT INT TERM
 
+    # Over TCP on purpose: while the image sets itself up it runs a server that
+    # answers on the socket only, then restarts it.
     i=0
     while [ "$i" -lt 30 ]; do
-        docker exec "$NAME" pg_isready -U clientflow -d clientflow >/dev/null 2>&1 && break
+        docker exec "$NAME" pg_isready -h 127.0.0.1 -U clientflow -d clientflow >/dev/null 2>&1 && break
         i=$((i + 1))
         sleep 2
     done

@@ -1,5 +1,6 @@
 /* Verify the public browser simulation. Stops before mutations unless its banner is present. */
 const { chromium } = require('../frontend/node_modules/playwright');
+const axe = require('../frontend/node_modules/axe-core');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -21,6 +22,19 @@ const storageKey = 'clientflow-public-demo-v1';
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, name + ' overflows');
       await page.screenshot({ path: path.join(shots, name), fullPage: true });
     }
+    /** Reports anything a screen reader, a keyboard or tired eyes would trip over. */
+    async function accessible(where) {
+      await page.locator('.loading').waitFor({ state: 'detached' });
+      if (!await page.evaluate(() => 'axe' in window)) await page.evaluate(axe.source);
+      const found = await page.evaluate(async () => {
+        const { violations } = await window.axe.run(document);
+        const small = [...document.querySelectorAll('body *')].filter(el => el.checkVisibility() && parseFloat(getComputedStyle(el).fontSize) < 12 && [...el.childNodes].some(x => x.nodeType === 3 && x.data.trim()));
+        return [...violations.map(x => `${x.id}: ${x.nodes.map(n => n.target).join(', ')}`), ...small.map(x => `text under 12px: ${x.textContent.trim().slice(0, 40)}`)];
+      });
+      assert.deepEqual(found, [], `${where} at ${page.viewportSize().width}px`);
+      checked++;
+    }
+    let checked = 0;
     await page.goto(origin + '/dashboard');
     await page.getByRole('complementary', { name: 'Public demo information' }).waitFor();
     await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
@@ -110,6 +124,20 @@ const storageKey = 'clientflow-public-demo-v1';
     await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
     await page.getByText('Browser simulation', { exact: true }).waitFor();
     assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).details.length, storageKey), 10);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of ['/login', '/intake', '/dashboard', '/dashboard/pipeline', '/dashboard/approvals', '/dashboard/runs', '/dashboard/settings', '/dashboard/leads/unknown']) {
+        await page.goto(origin + route);
+        await accessible(route);
+      }
+      await page.goto(origin + '/dashboard/pipeline');
+      const names = await page.locator('.open-cell a').evaluateAll(links => links.map(x => [x.getAttribute('aria-label'), x.getAttribute('href')]));
+      for (const [name, href] of names) {
+        await page.goto(origin + href);
+        await page.getByRole('heading', { name: 'Timeline', exact: true }).waitFor();
+        await accessible(name);
+      }
+    }
     assert.deepEqual(apiCalls, [], 'UI must not call the private server API');
     for (const route of ['/api/admin/leads', '/api/automation/pending', '/api/public/config']) {
       const response = await context.request.get(origin + route);
@@ -118,6 +146,6 @@ const storageKey = 'clientflow-public-demo-v1';
     const post = await context.request.post(origin + '/api/public/intake', { data: { name: 'Fictional' } });
     assert.equal(post.status(), 403);
     assert.deepEqual(errors, []);
-    console.log('PASS: public demo workflow, reload persistence, isolated visitors, reset, mobile layout, no UI API calls, server API blocked, no runtime errors.');
+    console.log('PASS: public demo workflow, reload persistence, isolated visitors, reset, mobile layout, no UI API calls, server API blocked, no runtime errors, ' + checked + ' views with no accessibility issues.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

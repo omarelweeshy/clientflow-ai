@@ -29,9 +29,7 @@ const months = [
   ["nov", "نوفمبر"],
   ["dec", "ديسمبر"],
 ];
-const monthPattern = months
-  .map(([en, ar]) => `${en}[a-z]*|${ar}`)
-  .join("|");
+const monthPattern = months.map(([en, ar]) => `${en}[a-z]*|${ar}`).join("|");
 
 /** Checked in order, so the more exact ones come first. */
 const serviceWords: [string, RegExp][] = [
@@ -65,19 +63,38 @@ const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 const latinName =
-  "[A-Z][\\p{L}'’-]+(?:[ \\t]+(?:[A-Z][\\p{L}'’-]+|al|el|bin|van|de)){0,3}";
+  "(?:(?:Dr|Mr|Mrs|Ms|Eng|Prof)\\.?[ \\t]+)?[A-Z][\\p{L}'’-]+(?:[ \\t]+(?:[A-Z][\\p{L}'’-]+|al|el|bin|van|de)){0,3}";
+const companyName =
+  "(?:[A-Z0-9](?:[\\p{L}0-9&'’-]|\\.(?=\\p{L}))*)(?:[ \\t]+(?:[A-Z0-9&](?:[\\p{L}0-9&'’-]|\\.(?=\\p{L}))*)){0,4}";
+/** "I'm Looking for" and "This is Great" are not names. */
+const notNames =
+  /^(Looking|Interested|Writing|Reaching|Trying|The|A|An|Not|Based|Working|Building|Sorry|Great|Happy|Glad|Good|Sure|Excited|Just|Currently|Really|Very|Also|Still|Here|Your|Our|My|Hoping|Planning|Starting|Running|Using|Contacting|Asking|Thinking|Considering|Wondering|Curious|Ready|Available|Urgent|Important|About|Regarding|From|In|On|At|For|With|What|How|Why|When|Where|So|In|All|Too|It|We|You)\b/;
+
 const arabicWord = "[\\u0621-\\u064A]+";
+// JavaScript's \b does not know Arabic letters, so the end of a word is spelled out.
+const wordEnd = "(?![\\u0621-\\u064A])";
+/** Words that follow a name but are not part of it. A plain "و" can be: وليد, وائل. */
+const notInName = `(?:(?:من|في|علي|عن|انا|احنا|مدير|مديرة|صاحب|صاحبة)${wordEnd}|و?(?:عايز|عاوز|محتاج|حابب|حابه|حابة|اريد|نريد|ارغب|عندي|عندنا|بدور|ابحث|بعمل|بشتغل|شغال)|و(?:انا|احنا|صاحب|مدير|شركت))`;
+const namePart = `(?:(?:عبد|ابو|ام)\\s+)?${arabicWord}`;
+const arabicName = `(?!${notInName}|(?:مهتم|طالب|كنت|مش|مسؤول|مسئول|اعمل|عايش|ساكن|بس|كمان|لسه))(?:(?:د|م|دكتور|دكتورة|مهندس|مهندسة)${wordEnd}\\.?\\s*)?${namePart}(?:\\s+(?!${notInName})${namePart})?`;
 
 function findName(text: string) {
   const patterns = [
     new RegExp(`^\\s*(?:from|name)\\s*:\\s*"?(${latinName})`, "imu"),
     new RegExp(`(?:[Mm]y name is|[Mm]y name's)\\s+(${latinName})`, "u"),
     new RegExp(`(?:[Tt]his is|\\bI am|\\bI'm|\\bI’m)\\s+(${latinName})`, "u"),
-    new RegExp(`(?:اسمي|معاك|مع حضرتك|معك)\\s+(${arabicWord}(?:\\s+(?!من\\b|في\\b|و)${arabicWord})?)`),
-    new RegExp(`(?:الاسم)\\s*:\\s*(${arabicWord}(?:[ \\t]+${arabicWord}){0,2})`),
+    new RegExp(`(?:اسمي|معاك|معاكم|مع حضرتك|معك)\\s+(${arabicName})`),
+    new RegExp(`(?:^|[\\s،,.:])انا\\s+(${arabicName})`),
     new RegExp(
-      `(?:regards|thanks|thank you|cheers|best|sincerely)[,.!]?[ \\t]*\\r?\\n+[ \\t]*(${latinName})[ \\t]*(?:\\r?\\n|$)`,
-      "iu",
+      `(?:الاسم)\\s*:\\s*(${arabicWord}(?:[ \\t]+${arabicWord}){0,2})`,
+    ),
+    new RegExp(
+      `(?:[Rr]egards|[Tt]hanks|[Tt]hank you|[Cc]heers|[Bb]est|[Ss]incerely)[,.!]?[ \\t]*\\r?\\n+[ \\t]*(${latinName})[ \\t]*(?:\\r?\\n|$)`,
+      "u",
+    ),
+    new RegExp(
+      `(?:[Rr]egards|[Tt]hanks|[Cc]heers|[Bb]est|[Ss]incerely),[ \\t]*(${latinName})\\s*$`,
+      "u",
     ),
     new RegExp(
       `(?:شكرا|تحياتي|مع خالص التحية)[،,.]?[ \\t]*\\r?\\n+[ \\t]*(${arabicWord}(?:[ \\t]+${arabicWord}){0,2})[ \\t]*(?:\\r?\\n|$)`,
@@ -85,14 +102,7 @@ function findName(text: string) {
   ];
   for (const pattern of patterns) {
     const found = tidy(text.match(pattern)?.[1] ?? "");
-    // "I'm Looking for" and similar are not names.
-    if (
-      found.length >= 2 &&
-      !/^(Looking|Interested|Writing|Reaching|Trying|The|A|An|Not|Based|Working|Building)\b/.test(
-        found,
-      )
-    )
-      return found;
+    if (found.length >= 2 && !notNames.test(found)) return found;
   }
 }
 
@@ -101,11 +111,15 @@ function findCompany(text: string) {
     /^\s*company\s*:\s*(.{2,80})$/im,
     /^\s*(?:ال)?شركة\s*:\s*(.{2,80})$/m,
     new RegExp(
-      `(?:[Tt]his is|\\bI am|\\bI'm|\\bI’m|[Mm]y name is)\\s+${latinName}[, ]+(?:from|at|of|with)\\s+((?:[A-Z0-9](?:[\\p{L}0-9&'’-]|\\.(?=\\p{L}))*)(?:[ \\t]+(?:[A-Z0-9&](?:[\\p{L}0-9&'’-]|\\.(?=\\p{L}))*)){0,4})`,
+      `(?:[Tt]his is|\\bI am|\\bI'm|\\bI’m|[Mm]y name is)\\s+${latinName}[, ]+(?:from|at|of|with)\\s+(${companyName})`,
+      "u",
+    ),
+    new RegExp(
+      `\\b(?:I|[Ww]e)\\s+(?:run|own|manage|work\\s+(?:at|for|with))\\s+(${companyName})`,
       "u",
     ),
     /\b(?:our company|my company|our agency|our studio|our clinic|our store),?\s+(?:is\s+|is called\s+)?((?:[A-Z0-9][\p{L}0-9&'’-]*)(?:[ \t]+[A-Z0-9&][\p{L}0-9&'’-]*){0,4})/u,
-    /(?:^|\s)من شركة\s+([\u0621-\u064A]+(?:\s+(?!و|في\b|عايز|عاوز|محتاج|نحتاج|نريد|بن)[\u0621-\u064A]+)?)/,
+    /(?:^|\s)من شركة\s+([\u0621-\u064A]+(?:\s+(?!و|في(?![\u0621-\u064A])|عايز|عاوز|محتاج|نحتاج|نريد|بن)[\u0621-\u064A]+)?)/,
   ];
   for (const pattern of patterns) {
     const found = tidy(text.match(pattern)?.[1] ?? "");
@@ -118,7 +132,10 @@ function findBudget(text: string): Extracted["budget"] {
   const amounts: number[] = [];
   const amount = "(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k\\b|ألف|الف)?";
   for (const pattern of [
-    new RegExp(`(?:\\$|usd\\s*|us\\$)\\s*${amount}(?:\\s*(?:-|–|to)\\s*\\$?\\s*${amount})?`, "gi"),
+    new RegExp(
+      `(?:\\$|usd\\s*|us\\$)\\s*${amount}(?:\\s*(?:-|–|to)\\s*\\$?\\s*${amount})?`,
+      "gi",
+    ),
     new RegExp(`${amount}\\s*(?:\\$|usd\\b|dollars?\\b|دولار)`, "gi"),
   ])
     for (const match of text.matchAll(pattern))
@@ -155,6 +172,22 @@ function findDeadline(text: string, today: Date) {
   if (m) return day(+m[1], +m[2] - 1, +m[3]);
   m = text.match(
     new RegExp(
+      `(?:\\bend of|(?:اخر|نهاية)(?: شهر)?)\\s+(${monthPattern})(?:\\s*,?\\s*(20\\d\\d))?`,
+      "i",
+    ),
+  );
+  if (m) {
+    const at = month(m[1]);
+    const last = (year: number) => new Date(year, at + 1, 0);
+    const end = last(m[2] ? +m[2] : today.getFullYear());
+    return end >= today
+      ? iso(end)
+      : m[2]
+        ? undefined
+        : iso(last(today.getFullYear() + 1));
+  }
+  m = text.match(
+    new RegExp(
       `(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${monthPattern})(?:\\s*,?\\s*(20\\d\\d))?`,
       "i",
     ),
@@ -168,29 +201,60 @@ function findDeadline(text: string, today: Date) {
   );
   if (m) return day(m[3] ? +m[3] : undefined, month(m[1]), +m[2]);
   const numbers: Record<string, number> = {
-    a: 1, one: 1, two: 2, three: 3, four: 4, six: 6,
-    اسبوع: 7, اسبوعين: 14, شهر: 30, شهرين: 60,
+    a: 1,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    six: 6,
+    اسبوع: 7,
+    اسبوعين: 14,
+    شهر: 30,
+    شهرين: 60,
   };
   const later = (days: number) => {
     const date = new Date(today);
     date.setDate(date.getDate() + days);
     return iso(date);
   };
-  m = text.match(
-    /\b(?:in|within|next)\s+(\d{1,3}|a|one|two|three|four|six)\s+(day|week|month)s?\b/i,
-  );
+  m =
+    text.match(
+      /\b(?:in|within|next)\s+(\d{1,3}|a|one|two|three|four|six)\s+(day|week|month)s?\b/i,
+    ) ??
+    text
+      .replace(/\bnext (week|month)\b/i, "next a $1")
+      .match(/\bnext (a) (week|month)\b/i);
   if (m)
     return later(
       (numbers[m[1].toLowerCase()] ?? +m[1]) *
         { day: 1, week: 7, month: 30 }[m[2].toLowerCase() as "day"],
     );
-  m = text.match(/(?:خلال|بعد|في)\s+(\d{1,3})\s+(يوم|ايام|اسبوع|اسابيع|شهر|شهور|اشهر)/);
+  m = text.match(
+    /(?:خلال|بعد|في)\s+(\d{1,3})\s+(يوم|ايام|اسبوع|اسابيع|شهر|شهور|اشهر)/,
+  );
   if (m)
     return later(
       +m[1] * (/يوم|ايام/.test(m[2]) ? 1 : /سب|ساب/.test(m[2]) ? 7 : 30),
     );
   m = text.match(/(?:خلال|بعد)\s+(اسبوعين|اسبوع|شهرين|شهر)/);
   if (m) return later(numbers[m[1]]);
+}
+
+/** The rules read a simplified copy (أ as ا, no vowel marks). Names go back to the original spelling. */
+function asWritten(original: string, found?: string) {
+  if (!found) return found;
+  const letters = [...found].map((c) =>
+    c === "ا"
+      ? "[اأإآ]"
+      : /\s/.test(c)
+        ? "\\s+"
+        : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  return (
+    original
+      .match(new RegExp(letters.join("[\\u064B-\\u0652\\u0640]*")))?.[0]
+      .replace(/\s+/g, " ") ?? found
+  );
 }
 
 export function extractEnquiry(
@@ -203,12 +267,13 @@ export function extractEnquiry(
     .replace(/[\u064B-\u0652\u0640]/g, "")
     .replace(/[أإآ]/g, "ا");
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const email = text
-    .match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0]
-    .toLowerCase();
+  const email = text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0].toLowerCase();
   const phone = text
     .replace(/\b20\d\d-\d{1,2}-\d{1,2}\b/g, " ")
-    .match(/(?<![\d$.,])(?:\+|00)?\d(?:[\s().-]?\d){8,14}(?!\d)/)?.[0];
+    // Without a country code, a longer number is an invoice or an account.
+    .match(
+      /(?<![\d$.,])(?:(?:\+|00)[\s(]*\d(?:[\s().-]{0,2}\d){8,13}|\(?\d(?:[\s().-]{0,2}\d){8,10})(?!\d)/,
+    )?.[0];
   const site = text
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, " ")
     .match(
@@ -220,10 +285,10 @@ export function extractEnquiry(
   )?.[0];
   const found: Extracted = {
     enquiry,
-    name: findName(text),
+    name: asWritten(enquiry, findName(text)),
     email,
     phone: phone && tidy(phone),
-    company: findCompany(text),
+    company: asWritten(enquiry, findCompany(text)),
     website: site && (/^https?:/i.test(site) ? site : `https://${site}`),
     service,
     budget: findBudget(text),

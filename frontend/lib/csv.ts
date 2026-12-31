@@ -30,6 +30,8 @@ function cell(value: string | number | null | undefined) {
 export function leadsCsv(leads: Lead[]) {
   return `\uFEFF${[
     columns.map(([title]) => title).join(","),
-    ...leads.map((lead) => columns.map(([, read]) => cell(read(lead))).join(",")),
+    ...leads.map((lead) =>
+      columns.map(([, read]) => cell(read(lead))).join(","),
+    ),
   ].join("\r\n")}\r\n`;
 }

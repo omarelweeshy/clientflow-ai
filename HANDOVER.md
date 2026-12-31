@@ -72,7 +72,7 @@ python scripts/configure.py
 docker compose up -d --build
 ```
 
-The documented one-command path performs setup, starts services, seeds fictional fixtures, and imports/publishes the five n8n schedules:
+The documented one-command path performs setup, starts services, seeds fictional fixtures, and imports/publishes the six n8n schedules:
 
 ```powershell
 .\scripts\start-demo.ps1
@@ -134,7 +134,7 @@ Before commit, inspect `git status`, `git diff --check`, and `git diff`. Check t
 | `backend/app/` | FastAPI routes, services, models, auth, integrations and business workflow |
 | `backend/alembic/` | Database schema migrations |
 | `backend/tests/` | Backend tests, including PostgreSQL-backed concurrency and workflow checks |
-| `n8n/` | Five credential-free exported workflows mounted read-only into local n8n |
+| `n8n/` | Six credential-free exported workflows mounted read-only into local n8n |
 | `scripts/` | Setup/startup, exports/secret hygiene checks, fixtures and browser smoke scripts |
 | `examples/` | Fictional API payloads for exercising intake |
 | `docs/` | Reviewer guide, case study, API/data model, architecture decision, plan, demo, security, n8n, Vercel, verification and screenshots |

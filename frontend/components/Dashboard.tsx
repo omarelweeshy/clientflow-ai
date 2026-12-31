@@ -39,7 +39,8 @@ import {
   AlertTriangle,
   Pause,
 } from "lucide-react";
-import { api, setCsrf } from "@/lib/api";
+import { api, ApiError, setCsrf } from "@/lib/api";
+import { BUDGETS, stopReason } from "@/lib/rules";
 import type {
   Lead,
   Detail,
@@ -121,7 +122,9 @@ function Empty({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="empty">
       <CheckCheck size={30} />
-      <h3>{title}</h3>
+      <p className="empty-title">
+        <b>{title}</b>
+      </p>
       <p>{detail}</p>
     </div>
   );
@@ -164,8 +167,7 @@ export default function Dashboard({ view }: { view: string[] }) {
         setSettings(await api<Settings>("/admin/settings"));
     } catch (e) {
       setError((e as Error).message);
-      if ((e as Error).message.startsWith("Session expired"))
-        router.replace("/login");
+      if (e instanceof ApiError && e.status === 401) router.replace("/login");
     } finally {
       setLoading(false);
     }
@@ -176,8 +178,20 @@ export default function Dashboard({ view }: { view: string[] }) {
         setCsrf(data.csrf);
         await load();
       })
-      .catch(() => router.replace("/login"));
+      .catch((e) => {
+        // Only a missing session needs the sign-in page. A server that is down does not.
+        if (e instanceof ApiError && e.status !== 401) {
+          setError(e.message);
+          setLoading(false);
+        } else router.replace("/login");
+      });
   }, [load, router]);
+  useEffect(() => {
+    if (!mobile) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setMobile(false);
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [mobile]);
   async function action(
     path: string,
     method = "POST",
@@ -202,6 +216,7 @@ export default function Dashboard({ view }: { view: string[] }) {
       .filter((x) => x.status === "failed" && x.retry_state !== "resolved")
       .map((x) => x.lead_id),
   );
+  const pending = drafts.filter((x) => x.approval === "pending").length;
   const filtered = filterLeads(
     leads,
     { search, status, category, source, failuresOnly },
@@ -212,9 +227,6 @@ export default function Dashboard({ view }: { view: string[] }) {
     : nav.find((x) => x.path === section)?.name || "Overview";
   return (
     <div className="workspace">
-      <a className="skip" href="#main">
-        Skip to content
-      </a>
       <aside className={`sidebar ${mobile ? "open" : ""}`}>
         <Link href="/dashboard" className="brand">
           <Workflow size={26} /> ClientFlow <span>AI</span>
@@ -242,8 +254,8 @@ export default function Dashboard({ view }: { view: string[] }) {
             >
               <item.icon size={18} />
               {item.name}
-              {item.path === "approvals" && !!drafts.length && (
-                <span className="nav-count">{drafts.length}</span>
+              {item.path === "approvals" && !!pending && (
+                <span className="nav-count">{pending}</span>
               )}
             </Link>
           ))}
@@ -252,9 +264,16 @@ export default function Dashboard({ view }: { view: string[] }) {
           <div className="control-note">
             <ShieldCheck size={19} />
             <b>You decide</b>
-            <p>Nothing is sent without your approval.</p>
+            <p>
+              {overview?.automatic_first_reply
+                ? "First replies to high scores go out on their own. The rest needs your approval."
+                : "Nothing is sent without your approval."}
+            </p>
             <span>
-              <i /> You approve every message
+              <i />{" "}
+              {overview?.automatic_first_reply
+                ? "Automatic first reply is on"
+                : "You approve every message"}
             </span>
           </div>
           <Link href="/intake" target="_blank">
@@ -263,9 +282,9 @@ export default function Dashboard({ view }: { view: string[] }) {
           </Link>
           <button
             onClick={() =>
-              void action("/auth/logout", "POST").then(() =>
-                router.replace("/login"),
-              )
+              void api("/auth/logout", "POST")
+                .then(() => router.replace("/login"))
+                .catch((e: Error) => setError(e.message))
             }
           >
             <LogOut size={17} />
@@ -294,6 +313,7 @@ export default function Dashboard({ view }: { view: string[] }) {
             <button
               className="icon-button mobile-menu"
               aria-label="Open navigation"
+              aria-expanded={mobile}
               onClick={() => setMobile(true)}
             >
               <Menu />
@@ -304,7 +324,7 @@ export default function Dashboard({ view }: { view: string[] }) {
             <b>{title}</b>
           </div>
           <div>
-            <span className="live-pill">
+            <span className={`live-pill ${overview || loading ? "" : "off"}`}>
               <i />{" "}
               {overview
                 ? publicDemo
@@ -337,7 +357,11 @@ export default function Dashboard({ view }: { view: string[] }) {
               </h1>
               <p className="muted">
                 {leadId
-                  ? `${detail?.lead.company || "Independent prospect"} · ${detail?.lead.service || "Loading project"}`
+                  ? detail
+                    ? `${detail.lead.company || "No company given"} · ${detail.lead.service}`
+                    : loading
+                      ? "Loading…"
+                      : "This lead could not be opened."
                   : section === ""
                     ? "Your enquiries at a glance."
                     : section === "pipeline"
@@ -442,9 +466,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                       <Workflow size={20} />
                       <div>
                         <b>How it works</b>
-                        <small>
-                          From enquiry to follow-up.
-                        </small>
+                        <small>From enquiry to follow-up.</small>
                       </div>
                     </div>
                     <div className="flow-steps">
@@ -543,10 +565,10 @@ export default function Dashboard({ view }: { view: string[] }) {
                           ],
                         ].map(([label, value, color]) => (
                           <div key={String(label)}>
-                            <label>
+                            <p>
                               {label}
                               <b>{value}</b>
-                            </label>
+                            </p>
                             <div className="bar-track">
                               <i
                                 className={String(color)}
@@ -602,9 +624,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                           <div>
                             <b>{human(run.workflow)}</b>
                             <small>
-                              {run.status === "failed"
-                                ? run.error
-                                : "Finished"}
+                              {run.status === "failed" ? run.error : "Finished"}
                             </small>
                           </div>
                           <Badge value={run.status} />
@@ -683,20 +703,29 @@ export default function Dashboard({ view }: { view: string[] }) {
                   <LeadTable leads={filtered} failedIds={failedLeadIds} />
                 </section>
               )}
-              {leadId && detail && (
-                <LeadWorkspace detail={detail} busy={busy} action={action} />
-              )}
+              {leadId &&
+                (detail ? (
+                  <LeadWorkspace detail={detail} busy={busy} action={action} />
+                ) : (
+                  <section className="panel">
+                    <Empty
+                      title="No lead here"
+                      detail="It may have been removed, or the link is wrong."
+                    />
+                    <Link href="/dashboard/pipeline" className="text-link">
+                      ← Back to pipeline
+                    </Link>
+                  </section>
+                ))}
               {section === "approvals" && (
                 <>
                   <div className="approval-banner">
                     <ShieldCheck size={23} />
                     <div>
                       <b>Check each draft before it goes out.</b>
-                      <p>
-                        If you edit an approved draft, approve it again.
-                      </p>
+                      <p>If you edit an approved draft, approve it again.</p>
                     </div>
-                    <span className="badge green">{drafts.length} pending</span>
+                    <span className="badge green">{pending} pending</span>
                   </div>
                   {drafts.length ? (
                     <div className="approval-grid">
@@ -706,12 +735,16 @@ export default function Dashboard({ view }: { view: string[] }) {
                             <div>
                               <h2>{msg.lead?.name}</h2>
                               <p className="muted">
-                                {msg.lead?.company} · {msg.lead?.service}
+                                {[msg.lead?.company, msg.lead?.service]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </p>
                             </div>
                             <Badge value={msg.lead?.category || "pending"} />
                           </div>
-                          <p className="draft-context" dir="auto">{msg.lead?.enquiry}</p>
+                          <p className="draft-context" dir="auto">
+                            {msg.lead?.enquiry}
+                          </p>
                           <MessageEditor
                             key={`${msg.id}-${msg.revisions.length}-${msg.approval}-${msg.state}`}
                             message={msg}
@@ -743,9 +776,7 @@ export default function Dashboard({ view }: { view: string[] }) {
                   <div className="section-heading">
                     <div>
                       <h2>All runs</h2>
-                      <p className="muted">
-                        Failed runs can be retried.
-                      </p>
+                      <p className="muted">Failed runs can be retried.</p>
                     </div>
                     <label className="check-label compact">
                       <input
@@ -757,15 +788,17 @@ export default function Dashboard({ view }: { view: string[] }) {
                     </label>
                   </div>
                   <div className="table-scroll">
-                    <table>
+                    <table className="runs-table">
                       <thead>
                         <tr>
                           <th>Workflow</th>
                           <th>Started</th>
                           <th>Attempt</th>
                           <th>Status</th>
-                          <th>Action</th>
-                          <th />
+                          <th>Retry</th>
+                          <th>
+                            <span className="sr-only">Action</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -793,12 +826,14 @@ export default function Dashboard({ view }: { view: string[] }) {
                                 {date(run.started_at)}
                                 <small>{time(run.started_at)}</small>
                               </td>
-                              <td>{run.attempts}</td>
-                              <td>
+                              <td className="attempt-cell">{run.attempts}</td>
+                              <td className="stage-cell">
                                 <Badge value={run.status} />
                               </td>
-                              <td>{human(run.retry_state)}</td>
-                              <td>
+                              <td className="retry-state">
+                                {human(run.retry_state)}
+                              </td>
+                              <td className="retry-cell">
                                 {run.status === "failed" &&
                                   run.retry_state !== "resolved" && (
                                     <button
@@ -864,7 +899,8 @@ function downloadLeads(leads: Lead[]) {
   link.href = url;
   link.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
   link.click();
-  URL.revokeObjectURL(url);
+  // Some browsers start the download a moment later.
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function LeadTable({
@@ -884,7 +920,9 @@ function LeadTable({
             <th>Score</th>
             <th>Stage</th>
             <th>Received</th>
-            <th />
+            <th>
+              <span className="sr-only">Open</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -894,8 +932,8 @@ function LeadTable({
                 <Link href={`/dashboard/leads/${lead.id}`} className="prospect">
                   <span className={`avatar avatar-${i % 4}`}>
                     {lead.name
-                      .split(" ")
-                      .map((x) => x[0])
+                      .split(/\s+/)
+                      .map((x) => [...x][0])
                       .slice(0, 2)
                       .join("")}
                   </span>
@@ -955,6 +993,16 @@ type Action = (
   body?: unknown,
   success?: string,
 ) => Promise<void>;
+/** Why the reply cannot go out, next to the reply itself. */
+const blocked: Record<string, string> = {
+  opted_out: "They opted out, so nothing can be sent.",
+  replied: "They replied, so answer them from your own email.",
+  paused: "Paused. Untick the pause to send this.",
+  booked: "The call is booked, so this will not be sent.",
+  won: "This lead is won, so this will not be sent.",
+  lost: "This lead is closed, so this will not be sent.",
+  disqualified: "This lead is disqualified, so this will not be sent.",
+};
 function LeadWorkspace({
   detail,
   busy,
@@ -986,15 +1034,51 @@ function LeadWorkspace({
                 <ArrowDownLeft size={20} />
               </span>
             </div>
-            <p className="original-enquiry">{lead.enquiry}</p>
+            <p className="original-enquiry" dir="auto">
+              {lead.enquiry}
+            </p>
             <div className="lead-facts">
               <div>
                 <small>Email</small>
                 <b>{lead.email}</b>
               </div>
               <div>
+                <small>
+                  Phone{lead.contact_method === "phone" && " (prefers a call)"}
+                </small>
+                <b>
+                  {lead.phone ? (
+                    <a href={`tel:${lead.phone}`} dir="ltr">
+                      {lead.phone}
+                    </a>
+                  ) : (
+                    "Not given"
+                  )}
+                </b>
+              </div>
+              <div>
+                <small>Website</small>
+                <b>
+                  {/^https?:/i.test(lead.website) ? (
+                    <a
+                      href={lead.website}
+                      target="_blank"
+                      rel="noreferrer nofollow"
+                    >
+                      {lead.website.replace(/^https?:\/\/(www\.)?/i, "")}
+                    </a>
+                  ) : (
+                    "Not given"
+                  )}
+                </b>
+              </div>
+              <div>
+                <small>Country</small>
+                <b>{lead.country || "Not given"}</b>
+              </div>
+              <div>
                 <small>Budget</small>
-                <b>{lead.budget}</b>
+                <b>{BUDGETS[lead.budget] ?? lead.budget}</b>
               </div>
               <div>
                 <small>Deadline</small>
@@ -1012,6 +1096,31 @@ function LeadWorkspace({
                   See the earlier enquiry ↗
                 </Link>
               </p>
+            )}
+          </section>
+          <section className="panel">
+            <div className="section-heading">
+              <div>
+                <h2>Reply</h2>
+              </div>
+              <Send size={20} />
+            </div>
+            {detail.messages.length ? (
+              detail.messages.map((msg) => (
+                <MessageEditor
+                  key={`${msg.id}-${msg.revisions.length}-${msg.approval}-${msg.state}`}
+                  message={msg}
+                  to={lead.email}
+                  blocked={blocked[stopReason(lead) ?? ""]}
+                  busy={busy}
+                  action={action}
+                />
+              ))
+            ) : (
+              <Empty
+                title="No draft yet"
+                detail="Retry processing to create one."
+              />
             )}
           </section>
           <section className="panel timeline-panel">
@@ -1047,45 +1156,20 @@ function LeadWorkspace({
                     <p>
                       {Object.entries(event.detail)
                         // Internal IDs mean nothing to a reader.
-                        .filter(([k]) => k !== "simulated" && !k.endsWith("_id"))
+                        .filter(
+                          ([k]) => k !== "simulated" && !k.endsWith("_id"),
+                        )
                         .map(
                           ([k, v]) =>
                             `${human(k)}: ${typeof v === "boolean" ? (v ? "yes" : "no") : typeof v === "object" ? JSON.stringify(v) : String(v)}`,
                         )
-                        .join(" · ") ||
-                        "Saved."}
+                        .join(" · ") || "Saved."}
                     </p>
-                    <span className="timeline-actor">
-                      {human(event.actor)}
-                    </span>
+                    <span className="timeline-actor">{human(event.actor)}</span>
                   </div>
                 </div>
               ))}
             </div>
-          </section>
-          <section className="panel">
-            <div className="section-heading">
-              <div>
-                <h2>Reply</h2>
-              </div>
-              <Send size={20} />
-            </div>
-            {detail.messages.length ? (
-              detail.messages.map((msg) => (
-                <MessageEditor
-                  key={`${msg.id}-${msg.revisions.length}-${msg.approval}-${msg.state}`}
-                  message={msg}
-                  to={lead.email}
-                  busy={busy}
-                  action={action}
-                />
-              ))
-            ) : (
-              <Empty
-                title="No draft yet"
-                detail="Retry processing to create one."
-              />
-            )}
           </section>
         </div>
         <div className="detail-secondary">
@@ -1104,7 +1188,9 @@ function LeadWorkspace({
                 <div>
                   <b>{rule.rule}</b>
                   <span>
-                    {rule.points}/{rule.weight}
+                    {rule.points < 0
+                      ? rule.points
+                      : `${rule.points}/${rule.weight}`}
                   </span>
                 </div>
                 <div className="bar-track">
@@ -1114,7 +1200,11 @@ function LeadWorkspace({
                     }}
                   />
                 </div>
-                {rule.reason && <small>{rule.reason}</small>}
+                {rule.reason && (
+                  <small>
+                    <bdi>{rule.reason}</bdi>
+                  </small>
+                )}
               </div>
             ))}
             {lead.review_reasons.map((x) => (
@@ -1139,7 +1229,7 @@ function LeadWorkspace({
           </section>
           <section className="panel">
             <h2>Details</h2>
-            <p className="extracted-summary">
+            <p className="extracted-summary" dir="auto">
               {lead.requirements.summary || "Not processed yet."}
             </p>
             <h3>What they need</h3>
@@ -1188,15 +1278,15 @@ function LeadWorkspace({
                       {f.position === 1 ? "First follow-up" : "Final follow-up"}
                     </b>
                     <small>
-                      {date(f.scheduled_at)} · {f.stop_reason || human(f.state)}
+                      {date(f.scheduled_at)} · {human(f.state)}
+                      {f.stop_reason &&
+                        `, ${human(f.stop_reason).toLowerCase()}`}
                     </small>
                   </div>
                 </div>
               ))
             ) : (
-              <p className="muted">
-                Starts after the first reply is sent.
-              </p>
+              <p className="muted">Starts after the first reply is sent.</p>
             )}
             <button
               className="button small"
@@ -1273,23 +1363,26 @@ function LeadWorkspace({
                 {x.label}
               </label>
             ))}
-            <button
-              className="button full"
-              disabled={busy}
-              onClick={() =>
-                void action(
-                  `/admin/leads/${lead.id}/retry`,
-                  "POST",
-                  undefined,
-                  "Done. See the timeline for the result.",
-                )
-              }
-            >
-              <RefreshCw size={15} />
-              Retry processing
-            </button>
+            {!lead.processed && (
+              <button
+                className="button full"
+                disabled={busy}
+                onClick={() =>
+                  void action(
+                    `/admin/leads/${lead.id}/retry`,
+                    "POST",
+                    undefined,
+                    "Done. See the timeline for the result.",
+                  )
+                }
+              >
+                <RefreshCw size={15} />
+                Retry processing
+              </button>
+            )}
             <p className="muted small-text">
-              <Pause size={13} /> Follow-ups stop after a reply, booking or opt-out.
+              <Pause size={13} /> Follow-ups stop after a reply, booking or
+              opt-out. Untick a pause or a reply to bring them back.
             </p>
           </section>
         </div>
@@ -1301,11 +1394,13 @@ function LeadWorkspace({
 function MessageEditor({
   message,
   to,
+  blocked,
   busy,
   action,
 }: {
   message: Message;
   to?: string;
+  blocked?: string;
   busy: boolean;
   action: Action;
 }) {
@@ -1346,6 +1441,37 @@ function MessageEditor({
           {message.error}
         </p>
       )}
+      {["unknown", "sending"].includes(message.state) && (
+        <div className="alert warning delivery-check">
+          <p>
+            Nobody knows yet if this email went out. Look in your email
+            provider’s sent mail, then choose.
+          </p>
+          {[
+            { outcome: "delivered", label: "It was sent" },
+            { outcome: "not_delivered", label: "It was not sent" },
+          ].map((x) => (
+            <button
+              key={x.outcome}
+              className="button small"
+              disabled={busy}
+              onClick={() =>
+                void action(
+                  `/admin/messages/${message.id}/reconcile`,
+                  "POST",
+                  { outcome: x.outcome },
+                  x.outcome === "delivered"
+                    ? "Marked as sent."
+                    : "Marked as not sent. You can send it again.",
+                )
+              }
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {!locked && blocked && <p className="alert warning">{blocked}</p>}
       <div className="message-actions">
         {!locked && (
           <>
@@ -1375,7 +1501,7 @@ function MessageEditor({
             {message.approval !== "approved" ? (
               <button
                 className="button primary"
-                disabled={busy || dirty}
+                disabled={busy || dirty || !!blocked}
                 onClick={() =>
                   void action(
                     `/admin/messages/${message.id}/approve`,
@@ -1391,7 +1517,7 @@ function MessageEditor({
             ) : (
               <button
                 className="button primary"
-                disabled={busy || dirty}
+                disabled={busy || dirty || !!blocked}
                 onClick={() =>
                   void action(
                     `/admin/messages/${message.id}/send`,
@@ -1459,13 +1585,26 @@ function SettingsEditor({
   action: Action;
 }) {
   const [rules, setRules] = useState<Rules>(settings.rules);
-  const numeric: { key: keyof Rules; label: string }[] = [
-    { key: "budget_weight", label: "Budget fit" },
-    { key: "service_weight", label: "Requested service" },
-    { key: "completeness_weight", label: "Completeness" },
-    { key: "timeline_weight", label: "Timeline" },
-    { key: "business_weight", label: "Business context" },
-    { key: "geography_weight", label: "Geographic availability" },
+  // Kept as typed. Splitting on every key press ate the spaces and commas.
+  const [services, setServices] = useState(
+    settings.rules.supported_services.join(", "),
+  );
+  const [countries, setCountries] = useState(
+    settings.rules.allowed_countries.join(", "),
+  );
+  const list = (text: string) =>
+    text
+      .split(/[,،\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  const weight = 50;
+  const numeric: { key: keyof Rules; label: string; max?: number }[] = [
+    { key: "budget_weight", label: "Budget fit", max: weight },
+    { key: "service_weight", label: "Requested service", max: weight },
+    { key: "completeness_weight", label: "Completeness", max: weight },
+    { key: "timeline_weight", label: "Timeline", max: weight },
+    { key: "business_weight", label: "Business context", max: weight },
+    { key: "geography_weight", label: "Geographic availability", max: weight },
     { key: "spam_penalty", label: "Spam penalty" },
     { key: "low_budget_cap", label: "Low-budget score cap" },
     { key: "high_threshold", label: "High score threshold" },
@@ -1478,7 +1617,11 @@ function SettingsEditor({
         void action(
           "/admin/settings",
           "PUT",
-          rules,
+          {
+            ...rules,
+            supported_services: list(services),
+            allowed_countries: list(countries),
+          },
           "Saved. New leads will use these rules.",
         );
       }}
@@ -1492,7 +1635,7 @@ function SettingsEditor({
             <Settings2 size={20} />
           </div>
           <p className="muted">
-            Weights add up to a score out of 100. Spam lowers it.
+            Each weight counts as its share of 100. Spam lowers the score.
           </p>
           <div className="form-grid">
             {numeric.map((x) => (
@@ -1501,7 +1644,7 @@ function SettingsEditor({
                 <input
                   type="number"
                   min={0}
-                  max={100}
+                  max={x.max ?? 100}
                   value={rules[x.key] as number}
                   onChange={(e) =>
                     setRules({ ...rules, [x.key]: Number(e.target.value) })
@@ -1514,30 +1657,16 @@ function SettingsEditor({
             Services, separated by commas
             <textarea
               rows={3}
-              value={rules.supported_services.join(", ")}
-              onChange={(e) =>
-                setRules({
-                  ...rules,
-                  supported_services: e.target.value
-                    .split(",")
-                    .map((x) => x.trim()),
-                })
-              }
+              value={services}
+              onChange={(e) => setServices(e.target.value)}
             />
           </label>
           <label>
             Countries (empty means all)
             <input
-              value={rules.allowed_countries.join(", ")}
-              onChange={(e) =>
-                setRules({
-                  ...rules,
-                  allowed_countries: e.target.value
-                    .split(",")
-                    .map((x) => x.trim())
-                    .filter(Boolean),
-                })
-              }
+              value={countries}
+              placeholder="Egypt, Saudi Arabia"
+              onChange={(e) => setCountries(e.target.value)}
             />
           </label>
           <label className="check-label">
@@ -1565,9 +1694,10 @@ function SettingsEditor({
           <section className="panel">
             <h2>Booking & follow-ups</h2>
             <label>
-              Booking URL
+              Booking link
               <input
                 type="url"
+                placeholder="https://cal.com/your-name"
                 value={rules.booking_url}
                 onChange={(e) =>
                   setRules({ ...rules, booking_url: e.target.value })
@@ -1614,7 +1744,8 @@ function SettingsEditor({
               <div>
                 <b>Automatic first reply</b>
                 <p>
-                  When on, complete leads with a high score get the first reply without approval. Follow-ups still need approval.
+                  When on, complete leads with a high score get the first reply
+                  without approval. Follow-ups still need approval.
                 </p>
                 <label className="check-label">
                   <input
@@ -1653,9 +1784,7 @@ function SettingsEditor({
         </div>
       </div>
       <div className="settings-save">
-        <p className="muted">
-          Changes apply to new leads only.
-        </p>
+        <p className="muted">Changes apply to new leads only.</p>
         <button className="button primary" disabled={busy}>
           <Check size={17} />
           Save settings

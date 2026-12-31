@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractEnquiry } from "../lib/extract.ts";
 import { leadsCsv } from "../lib/csv.ts";
-import { createDemoState, draftText } from "../lib/demo-api.ts";
+import { createDemoState } from "../lib/demo-api.ts";
 
 const services = [
   "AI automation",
@@ -99,21 +99,80 @@ test("stays fast on long and strange text", () => {
     extractEnquiry(text, services, now);
   assert.ok(performance.now() - started < 1000);
 });
-test("the first reply matches the language and asks only for what is missing", () => {
-  const [{ lead }] = createDemoState().details;
-  assert.equal(
-    draftText({ ...lead, name: "Nadia Farouk", service: "AI automation", missing: ["budget", "deadline"] }, "initial").content,
-    "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nCould you tell me your budget and deadline?\n\nOmar",
-  );
-  const arabic = { ...lead, name: "كريم حسن", service: "AI automation", enquiry: "عايزين شات بوت لواتساب" };
-  assert.match(draftText({ ...arabic, missing: ["budget"] }, "initial").content, /^أهلًا كريم،[^]*ممكن توضح لي الميزانية؟/);
-  assert.equal(draftText(arabic, "followup_1").subject, "متابعة لطلبك بخصوص الأتمتة بالذكاء الاصطناعي");
-  assert.equal(draftText({ ...lead, service: "Other" }, "initial").subject, "Your enquiry");
-});
+const everyday = [
+  [
+    "Hello, I'm Sorry for the delay. We need an automation for our shop.",
+    { service: "AI automation" },
+  ],
+  [
+    "Hi! This is Great. I need a chatbot. My number is +20 100 123 4567.",
+    { phone: "+20 100 123 4567", service: "AI automation" },
+  ],
+  [
+    "Hello,\nI run Bright Dental in Cairo. Our budget is around $1.5k and we need it by March 3rd.\nBest regards,\nDr. Mona Adel\nmona@example.com",
+    {
+      name: "Dr. Mona Adel",
+      email: "mona@example.com",
+      company: "Bright Dental",
+      budget: "500-2000",
+      deadline: "2027-03-03",
+    },
+  ],
+  [
+    "I want something for less than $400. Your invoice number is 1234567890123.",
+    { budget: "under-500" },
+  ],
+  [
+    "We need it by the end of January 2027. Up to 2,500 dollars.",
+    { budget: "2000-5000", deadline: "2027-01-31" },
+  ],
+  [
+    "We need it next month. Thanks, Peter",
+    { name: "Peter", deadline: "2027-01-22" },
+  ],
+  [
+    "السلام عليكم، أنا أحمد سعيد من شركة النور للتجارة، محتاجين سيستم مخازن. رقمي ٠١٠٠١٢٣٤٥٦٧",
+    {
+      name: "أحمد سعيد",
+      phone: "01001234567",
+      company: "النور للتجارة",
+      service: "Custom internal tool",
+    },
+  ],
+  [
+    "اسمي محمود عبد الله وعايز اعمل ربط بين المتجر وشركة الشحن في خلال ٣ أسابيع",
+    {
+      name: "محمود عبد الله",
+      service: "Workflow integration",
+      deadline: "2027-01-13",
+    },
+  ],
+  [
+    "محتاج بوت للواتساب. معاك سارة من عيادة الشفاء.",
+    { name: "سارة", service: "AI automation" },
+  ],
+  [
+    "أنا عايز بوت للواتساب، اسمي أحمد وائل",
+    { name: "أحمد وائل", service: "AI automation" },
+  ],
+  [
+    "أنا مهتم بداشبورد للمبيعات وعندي متجر",
+    { service: "Dashboard development" },
+  ],
+];
+for (const [message, expected] of everyday)
+  test(`everyday message: ${message.slice(0, 40)}`, () =>
+    assert.deepEqual(read(message), expected));
+
 test("lead list exports as CSV that Excel opens safely", () => {
   const [detail] = createDemoState().details;
   const csv = leadsCsv([
-    { ...detail.lead, name: "كريم", company: '=HYPERLINK("x")', phone: "+20 100" },
+    {
+      ...detail.lead,
+      name: "كريم",
+      company: '=HYPERLINK("x")',
+      phone: "+20 100",
+    },
   ]);
   assert.ok(csv.startsWith("\uFEFFName,Email,"));
   assert.match(csv, /كريم/);

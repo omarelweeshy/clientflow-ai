@@ -11,7 +11,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <main className="auth-page">
+    <main id="main" className="auth-page">
       <div className="auth-story">
         <Link className="brand" href="/intake">
           <Workflow /> ClientFlow <span>AI</span>

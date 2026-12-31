@@ -82,8 +82,59 @@ test("follow-up checks create one draft; final step waits for first delivery", (
   const message = d.messages.find((x) => x.kind === "followup_1");
   request(s, `/admin/messages/${message.id}/approve`, "POST");
   request(s, `/admin/messages/${message.id}/send`, "POST");
+  // The first went out late, so the final one waits the planned four days.
+  request(s, "/admin/followups/tick", "POST");
+  assert.equal(d.messages.filter((x) => x.kind === "followup_2").length, 0);
+  d.followups[1].scheduled_at = "2020-01-01T00:00:00Z";
   request(s, "/admin/followups/tick", "POST");
   assert.equal(d.messages.filter((x) => x.kind === "followup_2").length, 1);
+});
+test("a pause can be taken back, an opt-out cannot", () => {
+  const s = createDemoState(),
+    d = s.details.find((x) => x.lead.name === "Maya Chen"),
+    path = `/admin/leads/${d.lead.id}`;
+  const states = () => d.followups.map((x) => x.state);
+  request(s, path, "PATCH", { paused: true });
+  assert.deepEqual(states(), ["cancelled", "cancelled"]);
+  request(s, path, "PATCH", { paused: false });
+  assert.deepEqual(states(), ["scheduled", "scheduled"]);
+  request(s, path, "PATCH", { opted_out: true });
+  request(s, path, "PATCH", { paused: true });
+  request(s, path, "PATCH", { paused: false });
+  assert.deepEqual(states(), ["cancelled", "cancelled"]);
+});
+test("the approval queue holds only drafts that can go out", () => {
+  const s = createDemoState();
+  const names = () => request(s, "/admin/messages").map((x) => x.lead.name);
+  const pending = () => request(s, "/admin/overview").approval_pending;
+  assert.ok(names().includes("Nadia Farouk"));
+  assert.ok(!names().includes("Alex Example"), "spam");
+  assert.ok(!names().includes("Oliver Brooks"), "already booked");
+  const before = pending();
+  const nadia = s.details.find((x) => x.lead.name === "Nadia Farouk");
+  request(s, `/admin/messages/${nadia.messages[0].id}/approve`, "POST");
+  assert.ok(names().includes("Nadia Farouk"), "approved, waiting to be sent");
+  assert.equal(pending(), before - 1);
+  request(s, `/admin/leads/${nadia.lead.id}`, "PATCH", { status: "LOST" });
+  assert.ok(!names().includes("Nadia Farouk"));
+});
+test("a wrong website or an empty phone number gets a clear answer", () => {
+  const send = (changes) =>
+    request(
+      createDemoState(),
+      "/public/intake",
+      "POST",
+      { ...intake, ...changes },
+      {
+        "Idempotency-Key": "reviewer-intake-key",
+      },
+    );
+  assert.throws(() => send({ website: "example" }), /starts with http/);
+  assert.throws(
+    () => send({ contact_method: "phone", phone: "call me" }),
+    /phone number/,
+  );
+  assert.ok(send({ contact_method: "phone", phone: "٠١٠٠١٢٣٤٥٦٧" }).received);
 });
 test("failure retry records recovery and stop conditions block delivery", () => {
   const s = createDemoState(),

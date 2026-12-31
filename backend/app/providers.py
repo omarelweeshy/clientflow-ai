@@ -3,7 +3,9 @@
 import json
 import os
 import smtplib
+import ssl
 from email.message import EmailMessage
+from email.utils import formatdate
 from typing import Protocol
 import httpx
 from .schemas import Extraction
@@ -15,6 +17,13 @@ def required(name):
     if not value:
         raise RuntimeError(f"{name} is not configured for the selected provider")
     return value
+
+
+class NotSent(Exception):
+    """The email certainly did not go out, so trying again cannot send it twice."""
+
+
+URGENT = ["urgent", "asap", "tomorrow", "عاجل", "مستعجل", "ضروري", "بكرة", "بكره", "غدا", "غدًا", "أسرع وقت", "اسرع وقت"]
 
 
 class ExtractionProvider(Protocol):
@@ -34,7 +43,7 @@ class MockExtractor:
             summary=lead.enquiry[:900],
             deliverables=[lead.service],
             missing_information=missing,
-            urgency="urgent" if any(word in lead.enquiry.lower() for word in ["urgent", "asap", "tomorrow"]) else "normal",
+            urgency="urgent" if any(word in lead.enquiry.lower() for word in URGENT) else "normal",
             suggestions=["Agree on the scope before you give a price."],
         )
 
@@ -95,19 +104,49 @@ def smtp_send(lead, message):
     email["From"] = required("SMTP_FROM")
     email["To"] = lead.email
     email["Message-ID"] = f"<{message.id}@clientflow.local>"
+    email["Date"] = formatdate(localtime=True)
     email.set_content(message.content)
-    with smtplib.SMTP(required("SMTP_HOST"), int(os.getenv("SMTP_PORT", "587")), timeout=20) as smtp:
-        smtp.starttls()
-        if os.getenv("SMTP_USER"):
-            smtp.login(required("SMTP_USER"), required("SMTP_PASSWORD"))
-        smtp.send_message(email)
+    host, port = required("SMTP_HOST"), int(os.getenv("SMTP_PORT", "587"))
+    # smtplib does not check the server's certificate unless it is given a context.
+    context = ssl.create_default_context()
+    try:
+        smtp = smtplib.SMTP_SSL(host, port, timeout=20, context=context) if port == 465 else smtplib.SMTP(host, port, timeout=20)
+    except (OSError, smtplib.SMTPException) as error:
+        raise NotSent from error
+    try:
+        try:
+            if port != 465:
+                smtp.starttls(context=context)
+            if os.getenv("SMTP_USER"):
+                smtp.login(required("SMTP_USER"), required("SMTP_PASSWORD"))
+        except (OSError, smtplib.SMTPException) as error:
+            raise NotSent from error
+        try:
+            smtp.send_message(email)
+        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError, smtplib.SMTPNotSupportedError) as error:
+            # The server answered and said no. Anything else here, such as a lost
+            # connection, can also happen after it accepted the message.
+            raise NotSent from error
+        try:
+            smtp.quit()
+        except (OSError, smtplib.SMTPException):
+            pass  # Accepted already. A bad goodbye does not change that.
+    finally:
+        smtp.close()
     return email["Message-ID"]
 
 
-def slack_notify(lead_id, score, correlation_id):
+def slack_post(text):
     url = os.getenv("SLACK_WEBHOOK_URL")
     if not url:
         raise ValueError("Slack is not configured")
     with httpx.Client(timeout=10) as client:
-        result = client.post(url, json={"text": f"ClientFlow: high-value lead {lead_id}, score {score}. Correlation {correlation_id}. Review in dashboard."})
-        result.raise_for_status()
+        client.post(url, json={"text": text}).raise_for_status()
+
+
+def slack_notify(lead_id, score, correlation_id):
+    slack_post(f"ClientFlow: high-value lead {lead_id}, score {score}. Correlation {correlation_id}. Review in dashboard.")
+
+
+def slack_failure(run):
+    slack_post(f"ClientFlow: a step failed ({run.workflow.replace('_', ' ')}). {run.error} Lead {run.lead_id}. Retry it from Automation runs.")

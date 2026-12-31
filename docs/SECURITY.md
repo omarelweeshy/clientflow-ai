@@ -14,11 +14,12 @@ Trust boundaries: untrusted prospect → public form/proxy → FastAPI → Postg
 | Prompt injection | No model tools or approvals, strict extraction schema, code-scored decisions | Schema cannot prove factual grounding of prose; review real-model output |
 | Secret/log leakage | Environment-only credentials, safe exception messages, ID-only integration ledger | OS/Docker administrators and trusted n8n editors can read server environment |
 | Unexpected outreach | Approval default, revision resets, eligibility rechecked, sequence stop policy | Explicit safe initial-response toggle can bypass approval for eligible leads |
-| Unknown SMTP delivery | Durable sending intent; uncertain state blocks resend | No automated provider reconciliation UI; operator must verify receipt externally |
+| Unknown SMTP delivery | Durable sending intent; uncertain state blocks resend until the operator records what they found on the lead page | The operator must look the message up at the provider; there is no automatic check |
+| Email interception | TLS with a verified server certificate on ports 587 and 465; the password is never sent without it | Sender authentication (SPF, DKIM, DMARC) is set at the domain, outside this app |
 | Consent violation | Signed opt-out confirmation, send-time guard | Reply and booking are manually recorded; no inbound-mail/calendar hooks yet |
 | SSRF | Enquiry websites are stored, never fetched; integration hosts come from trusted environment | Administrators must configure safe Ollama/Slack hosts |
 | XSS | React escapes enquiry/model text; no raw HTML rendering; framing and content-type headers | CSP allows inline scripts for Next; nonce-based CSP is production work |
-| Data loss | PostgreSQL named volume, migration tracking | No automated backups or restore drill; retention/deletion policy not implemented |
+| Data loss | PostgreSQL named volume, migration tracking, `scripts/backup.sh` and `scripts/restore.sh --verify` | Backups are not scheduled; retention/deletion policy not implemented |
 
 The local compose stack binds HTTP ports to `127.0.0.1` and leaves PostgreSQL internal. Set `COOKIE_SECURE=true`, HTTPS `PUBLIC_ORIGIN` and TLS ingress before deployment. Never reuse test credentials. Configuration generation stores the local demo password in an ignored file, not a public README. Set restrictive ACLs and move secrets to a secret manager for production.
 

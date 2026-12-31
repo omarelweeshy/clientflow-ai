@@ -1,9 +1,10 @@
 import hashlib
 import json
 import logging
+import math
 import re
 from datetime import timedelta, timezone
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from fastapi import HTTPException
 from . import config, providers
 from .observability import get_logger, log, log_exception
@@ -99,7 +100,6 @@ def ingest(db, payload, key, correlation_id):
     data["email"] = str(data["email"]).lower()
     data["name"] = " ".join(data["name"].split())
     data["company"] = " ".join(data["company"].split())
-    data["phone"] = re.sub(r"[^\d+]", "", data["phone"])
     data["website"] = data["website"].rstrip("/")
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     existing_key = db.get(IntakeKey, key)
@@ -119,8 +119,6 @@ def ingest(db, payload, key, correlation_id):
         candidates.append(Lead.phone == data["phone"])
     if data["website"] and data["company"]:
         candidates.append((Lead.website == data["website"]) & (Lead.company == data["company"]))
-    from sqlalchemy import or_
-
     probable = db.scalar(select(Lead).where(or_(*candidates)).order_by(Lead.created_at.desc())) if settings(db)["probable_duplicates"] else None
     lead = Lead(id=uid(), **data, fingerprint=fingerprint, correlation_id=correlation_id, probable_duplicate=probable.id if probable else None)
     db.add(lead)
@@ -134,37 +132,55 @@ def ingest(db, payload, key, correlation_id):
     return lead, False
 
 
+BUDGETS = {"unspecified": "Not given", "under-500": "Under $500", "500-2000": "$500 to $2,000", "2000-5000": "$2,000 to $5,000", "5000-plus": "$5,000 or more"}
+
+
+def country_ok(lead, rules):
+    allowed = [c.lower() for c in rules["allowed_countries"]]
+    return not allowed or lead.country.lower() in allowed
+
+
+def half_up(value, digits=0):
+    """Rounds like the browser demo does. Python's round() turns 2.5 into 2."""
+    scale = 10**digits
+    return math.floor(value * scale + 0.5 + 1e-9) / scale
+
+
 def qualify(lead, rules):
+    """Score a lead. frontend/lib/rules.ts does the same for the demo; examples/scoring-cases.json checks both."""
     spam = any(x in lead.enquiry.lower() for x in ["buy followers", "crypto giveaway", "guaranteed profit", "click here to win"])
+    unknown = "Not given"
     factors = [
-        ("Budget fit", rules["budget_weight"], {"unspecified": 0, "under-500": 0.1, "500-2000": 0.6, "2000-5000": 1, "5000-plus": 1}[lead.budget], lead.budget),
+        ("Budget fit", rules["budget_weight"], {"unspecified": 0, "under-500": 0.1, "500-2000": 0.6, "2000-5000": 1, "5000-plus": 1}[lead.budget], BUDGETS[lead.budget]),
         ("Requested service", rules["service_weight"], int(lead.service in rules["supported_services"]), lead.service),
-        ("Completeness", rules["completeness_weight"], max(0, 1 - len(lead.missing) / 3), f"{len(lead.missing)} missing fields"),
-        ("Timeline", rules["timeline_weight"], 0.5 if lead.urgency == "urgent" else int(bool(lead.deadline)), lead.deadline or "Unspecified"),
-        ("Business context", rules["business_weight"], int(bool(lead.company)), lead.company or "Unspecified"),
+        ("Completeness", rules["completeness_weight"], max(0, 1 - len(lead.missing) / 3), f"{len(lead.missing)} missing" if lead.missing else "Nothing missing"),
+        ("Timeline", rules["timeline_weight"], 0.5 if lead.urgency == "urgent" else int(bool(lead.deadline)), lead.deadline or unknown),
+        ("Business context", rules["business_weight"], int(bool(lead.company)), lead.company or unknown),
         (
             "Geographic availability",
             rules["geography_weight"],
-            int(not rules["allowed_countries"] or lead.country.lower() in [c.lower() for c in rules["allowed_countries"]]),
-            lead.country or "Unspecified",
+            int(country_ok(lead, rules)),
+            lead.country or unknown,
         ),
     ]
-    total_weight = sum(w for _, w, _, _ in factors) or 1
-    breakdown = [{"rule": name, "weight": weight, "points": round(weight * ratio, 1), "reason": reason} for name, weight, ratio, reason in factors]
-    score = round(sum(x["points"] for x in breakdown) / total_weight * 100)
+    # Each weight is shown as its share of 100, so the points add up to the score
+    # whatever the weights add up to.
+    share = 100 / (sum(w for _, w, _, _ in factors) or 1)
+    breakdown = [{"rule": name, "weight": half_up(weight * share, 1), "points": half_up(weight * ratio * share, 1), "reason": reason} for name, weight, ratio, reason in factors]
+    score = int(half_up(sum(weight * ratio * share for _, weight, ratio, _ in factors)))
     if lead.budget == "under-500" and score > rules["low_budget_cap"]:
         breakdown.append(
             {
                 "rule": "Low-budget cap",
                 "weight": 0,
                 "points": rules["low_budget_cap"] - score,
-                "reason": f"Demonstration budget policy caps this category at {rules['low_budget_cap']}",
+                "reason": f"Budgets under $500 stop at {rules['low_budget_cap']}",
             }
         )
         score = rules["low_budget_cap"]
     if spam:
         score -= rules["spam_penalty"]
-        breakdown.append({"rule": "Spam indicators", "weight": rules["spam_penalty"], "points": -rules["spam_penalty"], "reason": "Known solicitation phrase"})
+        breakdown.append({"rule": "Spam indicators", "weight": rules["spam_penalty"], "points": -rules["spam_penalty"], "reason": "Uses a phrase common in spam"})
     review = []
     if lead.service not in rules["supported_services"]:
         review.append("Service not on your list")
@@ -174,8 +190,8 @@ def qualify(lead, rules):
         review.append("Urgent, check you have time")
     if lead.missing:
         review.append("Some details are missing")
-    if rules["allowed_countries"] and not lead.country:
-        review.append("Country not on your list")
+    if not country_ok(lead, rules):
+        review.append("Country not on your list" if lead.country else "Country not given")
     score = max(0, min(100, score))
     category = "manual review" if review else "high" if score >= rules["high_threshold"] else "medium" if score >= rules["medium_threshold"] else "low"
     lead.score, lead.scoring, lead.category, lead.review_reasons = score, breakdown, category, review
@@ -212,9 +228,15 @@ def sync_crm(db, lead, trigger="intake"):
 
 
 ARABIC = {
-    "AI automation": "الأتمتة بالذكاء الاصطناعي", "Workflow integration": "ربط الأنظمة", "Dashboard development": "لوحة التحكم",
-    "Document intelligence": "البحث في المستندات", "Custom internal tool": "الأداة الداخلية",
+    "AI automation": "الأتمتة بالذكاء الاصطناعي",
+    "Workflow integration": "ربط الأنظمة",
+    "Dashboard development": "لوحة التحكم",
+    "Document intelligence": "البحث في المستندات",
+    "Custom internal tool": "الأداة الداخلية",
 }
+# "Abdel Rahman" and "Dr Mona" are not "Abdel" and "Dr".
+NAME_STARTS = {"abd", "abdel", "abdul", "abdal", "abu", "abo", "al", "el", "dr", "mr", "mrs", "ms", "eng", "prof"}
+NAME_STARTS |= {"عبد", "أبو", "ابو", "أم", "ام", "د", "م", "أ", "دكتور", "دكتورة", "مهندس", "مهندسة", "أستاذ", "استاذ", "أستاذة", "استاذة"}
 
 
 def wrote_in_arabic(text):
@@ -222,32 +244,66 @@ def wrote_in_arabic(text):
     return sum("\u0621" <= c <= "\u064a" for c in letters) * 2 > len(letters)
 
 
-def draft_content_ar(lead, rules, followup):
-    about = f" بخصوص {ARABIC[lead.service]}" if lead.service in ARABIC else ""
-    if followup:
-        return f"أهلًا {lead.name}،\n\nأتابع معك طلبك{about}. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد. يمكنك أيضًا إيقاف الرسائل من الرابط بالأسفل.\n\nعمر"
-    # Field names can come from a model, so match on the word and not the whole label.
-    asked = ["الميزانية" if "budget" in f.lower() else "الموعد المطلوب" if "deadline" in f.lower() else "تفاصيل نشاطك" for f in lead.missing]
-    clarification = f"\n\nممكن توضح لي {' و'.join(dict.fromkeys(asked))}؟" if asked else ""
-    booking = f"\n\nيمكنك حجز مكالمة من هنا: {rules['booking_url']}" if lead.category == "high" and rules["booking_url"] else ""
-    return f"أهلًا {lead.name}،\n\nشكرًا على رسالتك{about}.\n\nالخطوة التالية أن نتفق على المطلوب، ثم أرسل لك تقديرًا للتكلفة.{clarification}{booking}\n\nهذا رد أول وليس عرض سعر.\n\nعمر"
+def first_name(name):
+    words = name.split()
+    count = 1
+    while count < len(words) and words[count - 1].lower().strip("./") in NAME_STARTS:
+        count += 1
+    return " ".join(words[:count])
+
+
+def asked_for(missing, arabic):
+    """The missing details as words for a sentence. Names can come from a model, so match on a part of them."""
+    words = []
+    for field in missing:
+        name = field.lower()
+        if "budget" in name:
+            words.append("الميزانية" if arabic else "budget")
+        elif "deadline" in name:
+            words.append("الموعد المطلوب" if arabic else "deadline")
+        elif "company" in name or "business" in name:
+            words.append("اسم الشركة" if arabic else "company name")
+        else:
+            words.append("باقي التفاصيل" if arabic else name)
+    words = list(dict.fromkeys(words))
+    if arabic:
+        return " و".join(words)
+    return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
 
 
 def draft_subject(lead, followup=False):
     if wrote_in_arabic(lead.enquiry):
         about = f" بخصوص {ARABIC[lead.service]}" if lead.service in ARABIC else ""
         return f"متابعة لطلبك{about}" if followup else f"طلبك{about}"
-    return f"Following up: {lead.service}" if followup else f"Your {lead.service} enquiry"
+    about = "enquiry" if lead.service == "Other" else f"{lead.service} enquiry"
+    return f"Following up on your {about}" if followup else f"Your {about}"
 
 
 def draft_content(lead, rules, followup=False):
+    """The reply a person edits and approves. frontend/lib/rules.ts writes the same one for the demo."""
+    name = first_name(lead.name)
+    booking = rules["booking_url"] if lead.category == "high" else ""
     if wrote_in_arabic(lead.enquiry):
-        return draft_content_ar(lead, rules, followup)
+        about = f" بخصوص {ARABIC[lead.service]}" if lead.service in ARABIC else ""
+        if followup:
+            return f"أهلًا {name}،\n\nأتابع معك طلبك{about}. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد.\n\nعمر"
+        if lead.missing:
+            step = f"ممكن توضح لي {asked_for(lead.missing, True)}؟ بعدها أرسل لك تقديرًا للتكلفة."
+        else:
+            step = "الخطوة التالية مكالمة قصيرة نتفق فيها على المطلوب، ثم أرسل لك تقديرًا للتكلفة."
+        if booking:
+            step += f"\n\nيمكنك اختيار الموعد من هنا: {booking}"
+        return f"أهلًا {name}،\n\nشكرًا على رسالتك{about}.\n\n{step}\n\nعمر"
+    about = "enquiry" if lead.service == "Other" else f"{lead.service} enquiry"
     if followup:
-        return f"Hello {lead.name},\n\nI am following up on your {lead.service} enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply. You can also opt out with the link below.\n\nOmar"
-    clarification = "\n".join(f"- Could you confirm your {field.lower()}?" for field in lead.missing)
-    booking = f"\nYou can book a call here: {rules['booking_url']}" if lead.category == "high" and rules["booking_url"] else ""
-    return f"Hello {lead.name},\n\nThank you for your enquiry about {lead.service}. You wrote:\n“{lead.enquiry[:650]}”\n\nThe next step is to agree on the scope, then I can send an estimate.\n{clarification}{booking}\n\nThis is a first reply, not a quote.\n\nOmar"
+        return f"Hi {name},\n\nI am following up on your {about}. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+    if lead.missing:
+        step = f"Could you tell me your {asked_for(lead.missing, False)}? Then I can send an estimate."
+    else:
+        step = "The next step is a short call to agree on the scope, then I can send an estimate."
+    if booking:
+        step += f"\n\nYou can pick a time here: {booking}"
+    return f"Hi {name},\n\nThank you for your {about}.\n\n{step}\n\nOmar"
 
 
 def process(db, lead_id, trigger="intake"):
@@ -317,6 +373,19 @@ def process(db, lead_id, trigger="intake"):
     return lead
 
 
+CLOSED = ["BOOKED", "WON", "LOST", "DISQUALIFIED"]
+
+
+def can_receive():
+    """stop_reason() as a database condition: leads that may still get a message."""
+    return and_(Lead.consent, ~Lead.opted_out, ~Lead.replied, ~Lead.paused, Lead.status.not_in(CLOSED))
+
+
+def waiting(*approvals):
+    """Drafts someone can act on. One for a closed lead or a spammer cannot be sent."""
+    return and_(Message.approval.in_(approvals), Message.state.in_(["draft", "failed"]), can_receive())
+
+
 def stop_reason(lead):
     if lead.opted_out or not lead.consent:
         return "opted_out"
@@ -324,7 +393,7 @@ def stop_reason(lead):
         return "replied"
     if lead.paused:
         return "paused"
-    if lead.status in ["BOOKED", "WON", "LOST", "DISQUALIFIED"]:
+    if lead.status in CLOSED:
         return lead.status.lower()
     return None
 
@@ -339,20 +408,47 @@ def cancel_followups(db, lead):
             msg.approval = "rejected"
 
 
+def resume_followups(db, lead):
+    """Undo cancel_followups when a pause, or a reply ticked by mistake, is taken back.
+
+    An opt-out or a closed lead stays stopped: those are not pauses.
+    """
+    if stop_reason(lead):
+        return
+    for followup in db.scalars(
+        select(FollowUp).where(FollowUp.lead_id == lead.id, FollowUp.state == "cancelled", FollowUp.stop_reason.in_(["paused", "replied"]))
+    ):
+        draft = db.scalar(select(Message).where(Message.lead_id == lead.id, Message.kind == f"followup_{followup.position}"))
+        followup.state, followup.stop_reason = "pending_approval" if draft else "scheduled", None
+        if draft:
+            draft.approval, draft.approved_by = "pending", None
+        event(db, lead, "followup_resumed", {"position": followup.position})
+
+
 def mark_delivered(db, lead, msg, provider_id):
     """Record a confirmed delivery and advance whatever the message was driving."""
     msg.state, msg.error, msg.provider_id, msg.sent_at = "sent", None, provider_id, now()
     msg.sending_since = None
     if msg.kind == "initial":
-        lead.status = "CONTACTED"
+        # The report can arrive late, after the lead was already won or lost.
+        if lead.status not in CLOSED:
+            lead.status = "CONTACTED"
         for position, days in enumerate(settings(db)["followup_days"], start=1):
             if not db.scalar(select(FollowUp).where(FollowUp.lead_id == lead.id, FollowUp.position == position)):
                 db.add(FollowUp(lead_id=lead.id, position=position, scheduled_at=now() + timedelta(days=days)))
                 event(db, lead, "followup_scheduled", {"position": position, "days": days})
+        db.flush()
+        cancel_followups(db, lead)
     else:
-        followup = db.scalar(select(FollowUp).where(FollowUp.lead_id == lead.id, FollowUp.position == int(msg.kind.split("_")[1])))
+        position = int(msg.kind.split("_")[1])
+        followup = db.scalar(select(FollowUp).where(FollowUp.lead_id == lead.id, FollowUp.position == position))
         if followup:
             followup.state, followup.error = "sent", None
+        # Approved late? Keep the planned gap, or the final one would go out the same day.
+        days = settings(db)["followup_days"]
+        following = db.scalar(select(FollowUp).where(FollowUp.lead_id == lead.id, FollowUp.position == position + 1, FollowUp.state == "scheduled"))
+        if following and position < len(days):
+            following.scheduled_at = max(aware(following.scheduled_at), now() + timedelta(days=days[position] - days[position - 1]))
 
 
 def unresolved_messages(db):
@@ -369,13 +465,15 @@ def reap_stuck_sending(db, older_than_seconds=300, at=None):
     """
     cutoff = (at or now()) - timedelta(seconds=older_than_seconds)
     moved = 0
-    for message_id in db.scalars(
-        select(Message.id).where(Message.state == "sending", Message.sending_since <= cutoff).order_by(Message.sending_since)
+    for message_id, lead_id in db.execute(
+        select(Message.id, Message.lead_id).where(Message.state == "sending", Message.sending_since <= cutoff).order_by(Message.sending_since)
     ).all():
+        # Lead first, then message, as everywhere else. The other order can deadlock.
+        lead = locked_lead(db, lead_id)
         msg = db.scalar(select(Message).where(Message.id == message_id).with_for_update().execution_options(populate_existing=True))
         if msg.state != "sending":
+            db.rollback()
             continue
-        lead = locked_lead(db, msg.lead_id)
         msg.state = "unknown"
         msg.error = "Not sure if this was sent. Check with your email provider."
         event(db, lead, "delivery_uncertain", {"message_id": msg.id, "reason": "sending_timed_out"})
@@ -436,11 +534,12 @@ def send(db, message_id, actor="admin"):
     run = make_run(db, lead, "email_delivery", actor)
     run.sanitized_input = {"lead_id": lead.id, "message_id": msg.id}
     try:
-        if "\n\nStop project follow-ups: " not in msg.content:
+        stop_link = f"{config.PUBLIC_ORIGIN}/api/public/opt-out?token="
+        if stop_link not in msg.content:
             from itsdangerous import URLSafeTimedSerializer
 
             token = URLSafeTimedSerializer(config.SESSION_SECRET, salt="opt-out").dumps(lead.id)
-            msg.content += f"\n\n{'لإيقاف رسائل المتابعة' if wrote_in_arabic(lead.enquiry) else 'Stop project follow-ups'}: {config.PUBLIC_ORIGIN}/api/public/opt-out?token={token}"
+            msg.content += f"\n\n{'لإيقاف رسائل المتابعة' if wrote_in_arabic(lead.enquiry) else 'Stop project follow-ups'}: {stop_link}{token}"
         if config.EMAIL_PROVIDER == "mock":
             provider_id = "mock-" + msg.id
             db.add(Delivery(message_id=msg.id, provider_id=provider_id))
@@ -456,12 +555,13 @@ def send(db, message_id, actor="admin"):
         resolve_previous(db, run)
         event(db, lead, "email_sent", {"message_id": msg.id, "provider": config.EMAIL_PROVIDER}, actor)
         db.commit()
-    except Exception:
+    except Exception as error:
         log_exception(logger, "email delivery failed", lead_id=ref.lead_id, message_id=message_id, provider=config.EMAIL_PROVIDER, actor=actor)
         db.rollback()
         lead = locked_lead(db, ref.lead_id)
         msg = db.get(Message, message_id)
-        msg.state = "unknown" if config.EMAIL_PROVIDER == "smtp" else "failed"
+        msg.state = "unknown" if config.EMAIL_PROVIDER == "smtp" and not isinstance(error, providers.NotSent) else "failed"
+        msg.sending_since = None if msg.state == "failed" else msg.sending_since
         msg.error = (
             "Not sure if this was sent. Check with your email provider first." if msg.state == "unknown" else "The email failed. Check its settings and retry."
         )

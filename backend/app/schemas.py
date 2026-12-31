@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from typing import Literal, Annotated
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from datetime import date
@@ -6,7 +8,18 @@ SERVICES = ["AI automation", "Workflow integration", "Dashboard development", "D
 STATUSES = ["NEW", "PROCESSING", "NEEDS_REVIEW", "QUALIFIED", "NURTURE", "DISQUALIFIED", "CONTACTED", "BOOKED", "WON", "LOST"]
 
 
-class Intake(BaseModel):
+class CleanText(BaseModel):
+    """Drops characters nobody types and PostgreSQL cannot store, such as NUL."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def printable(cls, value):
+        if not isinstance(value, str):
+            return value
+        return "".join(c for c in value if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cs"))
+
+
+class Intake(CleanText):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
@@ -34,6 +47,13 @@ class Intake(BaseModel):
                 raise ValueError("Enter a website that starts with http or https")
         return value
 
+    @field_validator("phone")
+    @classmethod
+    def digits(cls, value):
+        # Arabic digits become 0-9, so the same number is recognised however it was typed.
+        value = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in value)
+        return re.sub(r"(?!^\+)\D", "", value)
+
     @field_validator("deadline")
     @classmethod
     def valid_date(cls, value):
@@ -51,7 +71,7 @@ class Extraction(BaseModel):
     suggestions: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(max_length=8)
 
 
-class SettingsBody(BaseModel):
+class SettingsBody(CleanText):
     model_config = ConfigDict(extra="forbid")
     budget_weight: int = Field(default=30, ge=0, le=50)
     service_weight: int = Field(default=25, ge=0, le=50)
@@ -64,10 +84,10 @@ class SettingsBody(BaseModel):
     high_threshold: int = Field(default=70, ge=1, le=100)
     medium_threshold: int = Field(default=40, ge=0, le=99)
     supported_services: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default=SERVICES[:-1], min_length=1, max_length=20)
-    allowed_countries: list[str] = Field(default=[], max_length=50)
+    allowed_countries: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default=[], max_length=50)
     probable_duplicates: bool = True
     review_urgent: bool = True
-    booking_url: str = Field(default="https://cal.com/", max_length=500)
+    booking_url: str = Field(default="", max_length=500)
     followup_days: list[int] = Field(default=[3, 7], min_length=2, max_length=2)
     safe_automation: bool = False
     notifications_enabled: bool = False
@@ -75,9 +95,21 @@ class SettingsBody(BaseModel):
     @field_validator("booking_url")
     @classmethod
     def booking(cls, value):
+        value = value.strip()
+        # The old sample value. It opens Cal.com's own home page, not a calendar.
+        if value.rstrip("/") == "https://cal.com":
+            return ""
         if value and not value.startswith("https://"):
-            raise ValueError("Booking URL must use HTTPS")
+            raise ValueError("use a link that starts with https://")
         return value
+
+    @field_validator("supported_services", "allowed_countries", mode="before")
+    @classmethod
+    def names(cls, value):
+        # One line each: a service name ends up in the subject of an email.
+        if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+            return value
+        return list(dict.fromkeys(name for x in value if (name := " ".join(x.split()))))
 
     @field_validator("followup_days")
     @classmethod

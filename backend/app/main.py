@@ -1,18 +1,21 @@
 import os
 import uuid
 from datetime import datetime
+from html import escape
+from urllib.parse import parse_qs
 from fastapi import FastAPI, Depends, Request, Response, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import case, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from . import config, service, security, startup
+from . import config, providers, service, security, startup
 from .observability import RequestContext, configure_logging, get_logger, log, log_exception
 from .db import get_db
 from .models import AuditEntry, Lead, Event, Message, FollowUp, Opportunity, Run, Setting, now
-from .schemas import Intake, SettingsBody, STATUSES
+from .schemas import CleanText, Intake, SettingsBody, STATUSES
 
 configure_logging()
 logger = get_logger("clientflow.api")
@@ -120,7 +123,7 @@ def intake(body: Intake, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(422, "We could not accept this enquiry")
     if body.service not in service.settings(db)["supported_services"] + ["Other"]:
         raise HTTPException(422, "Choose a service")
-    if body.contact_method == "phone" and not body.phone:
+    if body.contact_method == "phone" and len(body.phone) < 7:
         raise HTTPException(422, "Add a phone number so we can call")
     key = request.headers.get("idempotency-key", "")
     if not 8 <= len(key) <= 100:
@@ -194,7 +197,7 @@ def overview(db: Session = Depends(get_db)):
         )
     ).one()
     failed_runs = db.scalar(select(func.count(Run.id)).where(Run.status == "failed", Run.retry_state != "resolved"))
-    approval_pending = db.scalar(select(func.count(Message.id)).where(Message.approval == "pending", Message.state != "sent"))
+    approval_pending = db.scalar(select(func.count(Message.id)).join(Lead, Lead.id == Message.lead_id).where(service.waiting("pending")))
     return {
         "total": leads.total,
         "new": leads.new,
@@ -206,10 +209,11 @@ def overview(db: Session = Depends(get_db)):
         "average_processing_seconds": round(float(service.processing_duration_seconds(db)), 2),
         "estimated_ai_cost": 0 if config.LLM_PROVIDER == "mock" else None,
         "approval_pending": approval_pending,
+        "automatic_first_reply": service.settings(db)["safe_automation"],
     }
 
 
-class LeadUpdate(BaseModel):
+class LeadUpdate(CleanText):
     model_config = ConfigDict(extra="forbid")
     status: str | None = None
     replied: bool | None = None
@@ -228,6 +232,8 @@ def update_lead(lead_id: str, body: LeadUpdate, db: Session = Depends(get_db)):
         setattr(lead, key, value)
     service.event(db, lead, "booking_recorded" if body.status == "BOOKED" else "status_changed", updates, "admin")
     service.cancel_followups(db, lead)
+    if body.paused is False or body.replied is False:
+        service.resume_followups(db, lead)
     db.commit()
     return serialize(lead)
 
@@ -243,13 +249,11 @@ def retry_lead(lead_id: str, db: Session = Depends(get_db)):
 
 @app.get("/admin/messages", dependencies=[Depends(security.admin)])
 def messages(db: Session = Depends(get_db)):
-    return [
-        {**serialize(msg), "lead": serialize(db.get(Lead, msg.lead_id))}
-        for msg in db.scalars(select(Message).where(Message.approval == "pending", Message.state != "sent").order_by(Message.created_at))
-    ]
+    rows = db.execute(select(Message, Lead).join(Lead, Lead.id == Message.lead_id).where(service.waiting("pending", "approved")).order_by(Message.created_at))
+    return [{**serialize(msg), "lead": serialize(lead)} for msg, lead in rows]
 
 
-class EditMessage(BaseModel):
+class EditMessage(CleanText):
     model_config = ConfigDict(extra="forbid")
     content: str = Field(min_length=10, max_length=8000)
     subject: str = Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")
@@ -272,7 +276,7 @@ def edit_message(message_id: str, body: EditMessage, db: Session = Depends(get_d
     return serialize(msg)
 
 
-class Reconcile(BaseModel):
+class Reconcile(CleanText):
     model_config = ConfigDict(extra="forbid")
     outcome: str
     provider_id: str | None = Field(default=None, max_length=200)
@@ -441,10 +445,8 @@ def notify_failures(db: Session = Depends(get_db)):
         return {"notified": 0, "reason": "notifications disabled"}
     count = 0
     for run in db.scalars(select(Run).where(Run.status == "failed", Run.retry_state == "available").limit(50)):
-        from .providers import slack_notify
-
         try:
-            slack_notify(run.lead_id, 0, run.correlation_id)
+            providers.slack_failure(run)
             run.retry_state = "notified"
             count += 1
         except Exception:
@@ -454,30 +456,65 @@ def notify_failures(db: Session = Depends(get_db)):
     return {"notified": count}
 
 
-@app.get("/public/opt-out")
-def opt_out_page(token: str):
-    # GET does not mutate consent, avoiding automated link-scanner opt-outs.
-    from html import escape
-    from fastapi.responses import HTMLResponse
+STOP_PAGES = {
+    "en": {
+        "title": "Stop project follow-ups",
+        "ask": "We will not send you more messages about this enquiry.",
+        "button": "Stop the messages",
+        "done": "You have opted out. We will not send more follow-ups.",
+        "bad": "This link is not valid or has expired. Reply to the email and we will stop.",
+    },
+    "ar": {
+        "title": "إيقاف رسائل المتابعة",
+        "ask": "لن نرسل لك رسائل أخرى بخصوص هذا الطلب.",
+        "button": "إيقاف الرسائل",
+        "done": "تم الإيقاف. لن نرسل لك رسائل متابعة أخرى.",
+        "bad": "هذا الرابط غير صالح أو انتهت مدته. اكتب لنا ردًا على الرسالة وسنوقف الرسائل.",
+    },
+}
 
+
+def stop_page(language, text, token="", status=200):
+    words = STOP_PAGES[language]
+    form = f'<form method="post"><input type="hidden" name="token" value="{escape(token, quote=True)}"><button>{words["button"]}</button></form>' if token else ""
     return HTMLResponse(
-        f'<html lang="en"><meta name="viewport" content="width=device-width"><title>Stop ClientFlow messages</title><body><h1>Stop project follow-ups</h1><form method="post"><input type="hidden" name="token" value="{escape(token, quote=True)}"><button>Confirm opt-out</button></form></body></html>'
+        f'<!doctype html><html lang="{language}" dir="{"rtl" if language == "ar" else "ltr"}"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>{words["title"]}</title>'
+        "<style>body{font:18px/1.6 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#17322d}"
+        "button{font:inherit;padding:.7rem 1.4rem;border:0;border-radius:8px;background:#0d6b5c;color:#fff;cursor:pointer}</style></head>"
+        f"<body><main><h1>{words['title']}</h1><p>{words[text]}</p>{form}</main></body></html>",
+        status_code=status,
     )
+
+
+def stop_token_lead(db, token):
+    """The lead a stop link belongs to, or None when the link is wrong or old."""
+    try:
+        return db.get(Lead, URLSafeTimedSerializer(config.SESSION_SECRET, salt="opt-out").loads(token, max_age=31536000))
+    except BadSignature:
+        return None
+
+
+def stop_language(lead):
+    return "ar" if service.wrote_in_arabic(lead.enquiry) else "en"
+
+
+@app.get("/public/opt-out")
+def opt_out_page(token: str = "", db: Session = Depends(get_db)):
+    # GET does not mutate consent, avoiding automated link-scanner opt-outs.
+    lead = stop_token_lead(db, token)
+    return stop_page(stop_language(lead), "ask", token) if lead else stop_page("en", "bad", status=400)
 
 
 @app.post("/public/opt-out")
 async def opt_out(request: Request, db: Session = Depends(get_db)):
-    from urllib.parse import parse_qs
-    from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-
     token = parse_qs((await request.body()).decode(errors="replace")).get("token", [""])[0]
-    try:
-        lead_id = URLSafeTimedSerializer(config.SESSION_SECRET, salt="opt-out").loads(token, max_age=31536000)
-    except (BadSignature, SignatureExpired):
-        raise HTTPException(400, "Invalid or expired opt-out link") from None
-    lead = service.locked_lead(db, lead_id)
+    found = stop_token_lead(db, token)
+    if not found:
+        return stop_page("en", "bad", status=400)
+    lead = service.locked_lead(db, found.id)
     lead.opted_out = True
     service.event(db, lead, "status_changed", {"opted_out": True}, "prospect")
     service.cancel_followups(db, lead)
     db.commit()
-    return PlainTextResponse("You have opted out. We will not send more follow-ups.")
+    return stop_page(stop_language(lead), "done")

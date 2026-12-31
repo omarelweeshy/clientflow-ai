@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import DemoBanner from "@/components/DemoBanner";
 export const metadata: Metadata = {
-  title: "ClientFlow AI",
+  title: { default: "ClientFlow AI", template: "%s · ClientFlow AI" },
   description:
     "Reads new enquiries, scores them and drafts a reply for you to approve.",
 };
@@ -20,6 +20,9 @@ export default function RootLayout({
             : undefined
         }
       >
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
         <DemoBanner />
         {children}
       </body>

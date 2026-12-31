@@ -5,6 +5,7 @@ export interface Lead {
   phone: string;
   company: string;
   website: string;
+  country: string;
   source: string;
   service: string;
   enquiry: string;
@@ -31,6 +32,7 @@ export interface Lead {
   };
   scoring: { rule: string; weight: number; points: number; reason: string }[];
   probable_duplicate: string | null;
+  processed: boolean;
 }
 export interface Message {
   id: string;
@@ -88,6 +90,7 @@ export interface Overview {
   average_processing_seconds: number;
   estimated_ai_cost: number | null;
   approval_pending: number;
+  automatic_first_reply: boolean;
 }
 export interface Rules {
   budget_weight: number;

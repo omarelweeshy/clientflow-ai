@@ -62,7 +62,7 @@ export default function Intake() {
     payload: string;
   } | null>(null);
   return (
-    <main className="intake-page">
+    <main id="main" className="intake-page">
       <header className="public-header">
         <Link className="brand dark" href="/intake">
           <Workflow /> ClientFlow <span>AI</span>
@@ -94,7 +94,7 @@ export default function Intake() {
               <span>02</span>
               <p>
                 <b>We read it</b>
-                <small>A person checks every enquiry.</small>
+                <small>What you need, and what is still missing.</small>
               </p>
             </div>
             <div>
@@ -118,9 +118,7 @@ export default function Intake() {
               <span className="success-icon">
                 <Check size={32} />
               </span>
-              <h2>
-                {publicDemo ? "Demo enquiry created" : "Thank you"}
-              </h2>
+              <h2>{publicDemo ? "Demo enquiry created" : "Thank you"}</h2>
               <p>
                 {publicDemo
                   ? "Open the workspace to see its score and the draft reply. Nothing left your browser."
@@ -159,6 +157,7 @@ export default function Intake() {
                   deadline: data.get("deadline"),
                   contact_method: data.get("contact_method"),
                   phone: data.get("phone"),
+                  country: data.get("country"),
                   consent: data.get("consent") === "on",
                   honeypot: data.get("honeypot"),
                 };
@@ -195,9 +194,7 @@ export default function Intake() {
               <div className="section-heading">
                 <div>
                   <h2>Your details</h2>
-                  <p className="muted">
-                    It takes about 3 minutes.
-                  </p>
+                  <p className="muted">It takes about 3 minutes.</p>
                 </div>
               </div>
               <details className="paste-box">
@@ -264,7 +261,16 @@ export default function Intake() {
                     maxLength={500}
                   />
                 </label>
-                <label className="span-2">
+                <label>
+                  Country
+                  <input
+                    name="country"
+                    autoComplete="country-name"
+                    placeholder="Where you are based"
+                    maxLength={80}
+                  />
+                </label>
+                <label>
                   What can we help with? <span>*</span>
                   <select name="service" required>
                     <option value="">Select a service</option>
@@ -326,7 +332,8 @@ export default function Intake() {
               <label className="check-label">
                 <input name="consent" type="checkbox" required />{" "}
                 <span>
-                  You may contact me about this enquiry. I can opt out at any time.
+                  You may contact me about this enquiry. I can opt out at any
+                  time.
                 </span>
               </label>
               {error && (
@@ -338,9 +345,7 @@ export default function Intake() {
                 {busy ? "Sending…" : "Send enquiry"}
                 <ArrowRight size={18} />
               </button>
-              <p className="form-note">
-                You can stop follow-ups at any time.
-              </p>
+              <p className="form-note">You can stop follow-ups at any time.</p>
             </form>
           )}
         </section>

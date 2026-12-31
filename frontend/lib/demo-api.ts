@@ -1,9 +1,10 @@
 /** Browser-only portfolio simulation. Never connects to an API or sends email. */
+import { BUDGETS, draftText, qualify, stopReason, waiting } from "./rules.ts";
 import type { Detail, Lead, Message, Rules, Run } from "./types";
 
 export const DEMO_STORAGE_KEY = "clientflow-public-demo-v1";
 export interface DemoState {
-  version: 1;
+  version: 2;
   details: Detail[];
   runs: Run[];
   rules: Rules;
@@ -64,87 +65,51 @@ function run(
       state.runs.filter(
         (x) => x.lead_id === detail.lead.id && x.workflow === workflow,
       ).length + 1,
-    error: failed
-      ? "Simulated failure. Press Retry."
-      : null,
+    error: failed ? "Simulated failure. Press Retry." : null,
     retry_state: failed ? "available" : "none",
     started_at: stamp(),
     completed_at: stamp(),
   });
 }
-function stopped(lead: Lead) {
-  return (
-    lead.replied ||
-    lead.opted_out ||
-    lead.paused ||
-    ["BOOKED", "WON", "LOST"].includes(lead.status)
-  );
-}
 function cancel(detail: Detail) {
-  if (!stopped(detail.lead)) return;
+  const reason = stopReason(detail.lead);
+  if (!reason) return;
   for (const step of detail.followups) {
     if (!["sent", "cancelled"].includes(step.state)) {
       step.state = "cancelled";
-      step.stop_reason = "Reply, booking, opt-out, pause or closed opportunity";
-      event(detail, "followup_cancelled", { position: step.position });
+      step.stop_reason = reason;
+      event(detail, "followup_cancelled", { position: step.position, reason });
     }
   }
+  for (const message of detail.messages)
+    if (message.kind !== "initial" && message.state !== "sent")
+      message.approval = "rejected";
 }
-const arabicNames: Record<string, string> = {
-  "AI automation": "الأتمتة بالذكاء الاصطناعي",
-  "Workflow integration": "ربط الأنظمة",
-  "Dashboard development": "لوحة التحكم",
-  "Document intelligence": "البحث في المستندات",
-  "Custom internal tool": "الأداة الداخلية",
-  "business context": "اسم الشركة",
-  budget: "الميزانية",
-  deadline: "الموعد المطلوب",
-};
-/** Replies in the language the person wrote in. */
-export function draftText(lead: Lead, kind: string) {
-  const letters = lead.enquiry.match(/\p{L}/gu) ?? [];
-  const arabic = letters.filter((x) => /[\u0621-\u064A]/.test(x)).length;
-  const first = lead.name.split(" ")[0];
-  if (arabic * 2 > letters.length) {
-    const about = arabicNames[lead.service]
-      ? ` بخصوص ${arabicNames[lead.service]}`
-      : "";
-    if (kind !== "initial")
-      return {
-        subject: `متابعة لطلبك${about}`,
-        content: `أهلًا ${first}،\n\nأتابع معك طلبك${about}. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد.\n\nعمر`,
-      };
-    return {
-      subject: `طلبك${about}`,
-      content: `أهلًا ${first}،\n\nشكرًا على رسالتك${about}.\n\n${
-        lead.missing.length
-          ? `ممكن توضح لي ${lead.missing.map((x) => arabicNames[x] ?? x).join(" و")}؟`
-          : "هل يناسبك اتصال قصير نراجع فيه التفاصيل؟"
-      }\n\nعمر`,
-    };
+/** A pause, or a reply ticked by mistake, is taken back. An opt-out stays. */
+function resume(detail: Detail) {
+  if (stopReason(detail.lead)) return;
+  for (const step of detail.followups) {
+    if (
+      step.state !== "cancelled" ||
+      !["paused", "replied"].includes(step.stop_reason ?? "")
+    )
+      continue;
+    const prepared = detail.messages.find(
+      (x) => x.kind === `followup_${step.position}`,
+    );
+    step.state = prepared ? "pending_approval" : "scheduled";
+    step.stop_reason = null;
+    if (prepared) prepared.approval = "pending";
+    event(detail, "followup_resumed", { position: step.position });
   }
-  const about = lead.service === "Other" ? "your enquiry" : `your ${lead.service} enquiry`;
-  if (kind !== "initial")
-    return {
-      subject: `Following up on ${about}`,
-      content: `Hi ${first},\n\nI am following up on ${about}. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar`,
-    };
-  return {
-    subject: about[0].toUpperCase() + about.slice(1),
-    content: `Hi ${first},\n\nThank you for ${about}.\n\n${
-      lead.missing.length
-        ? `Could you tell me your ${lead.missing.map((x) => (x === "business context" ? "company name" : x)).join(" and ")}?`
-        : "Would you like a short call to go over the details?"
-    }\n\nOmar`,
-  };
 }
-function draft(detail: Detail, kind = "initial") {
+function draft(state: DemoState, detail: Detail, kind = "initial") {
   if (detail.messages.some((x) => x.kind === kind)) return;
   detail.messages.push({
     id: uid(),
     lead_id: detail.lead.id,
     kind,
-    ...draftText(detail.lead, kind),
+    ...draftText(detail.lead, state.rules, kind),
     approval: "pending",
     state: "draft",
     error: null,
@@ -154,100 +119,18 @@ function draft(detail: Detail, kind = "initial") {
   });
   event(detail, "draft_created", { kind });
 }
-function qualify(state: DemoState, detail: Detail) {
-  const lead = detail.lead,
-    rules = state.rules;
-  lead.missing = [
-    !lead.company && "business context",
-    lead.budget === "unspecified" && "budget",
-    !lead.deadline && "deadline",
-  ].filter(Boolean) as string[];
-  lead.urgency = /urgent|asap/i.test(lead.enquiry) ? "urgent" : "normal";
-  const budget =
-    {
-      unspecified: 0,
-      "under-500": 0.15,
-      "500-2000": 0.6,
-      "2000-5000": 0.9,
-      "5000-plus": 1,
-    }[lead.budget] ?? 0;
-  const values = [
-    budget,
-    rules.supported_services.includes(lead.service) ? 1 : 0,
-    lead.missing.length ? 0.5 : 1,
-    lead.deadline ? 1 : 0,
-    lead.company ? 1 : 0,
-    1,
-  ];
-  const weights = [
-    rules.budget_weight,
-    rules.service_weight,
-    rules.completeness_weight,
-    rules.timeline_weight,
-    rules.business_weight,
-    rules.geography_weight,
-  ];
-  const names = [
-    "Budget fit",
-    "Requested service",
-    "Completeness",
-    "Timeline",
-    "Business context",
-    "Geographic availability",
-  ];
-  const total = weights.reduce((a, b) => a + b, 0) || 1;
-  lead.scoring = weights.map((weight, i) => ({
-    rule: names[i],
-    weight,
-    points: Math.round(((weight * values[i]) / total) * 100),
-    reason: "",
-  }));
-  lead.score = Math.min(
-    100,
-    lead.scoring.reduce((sum, x) => sum + x.points, 0),
-  );
-  if (lead.budget === "under-500")
-    lead.score = Math.min(lead.score, rules.low_budget_cap);
-  if (/buy followers|crypto giveaway|guaranteed profit/i.test(lead.enquiry))
-    lead.score = Math.max(0, lead.score - rules.spam_penalty);
-  lead.review_reasons = [...lead.missing.map((x) => `Missing ${x}`)];
-  if (lead.urgency === "urgent" && rules.review_urgent)
-    lead.review_reasons.push("Urgent, needs a person to check");
-  if (lead.probable_duplicate)
-    lead.review_reasons.push(
-      "Possible duplicate, check before you reply",
-    );
-  lead.category = lead.review_reasons.length
-    ? "manual review"
-    : lead.score >= rules.high_threshold
-      ? "high"
-      : lead.score >= rules.medium_threshold
-        ? "medium"
-        : "low";
-  lead.status =
-    lead.category === "manual review"
-      ? "NEEDS_REVIEW"
-      : lead.category === "high"
-        ? "QUALIFIED"
-        : lead.category === "medium"
-          ? "NURTURE"
-          : "DISQUALIFIED";
-  lead.requirements = {
-    summary: lead.enquiry,
-    deliverables: [lead.service],
-    suggestions: [
-      "Agree on the scope before you commit to a date.",
-    ],
-  };
+function process(state: DemoState, detail: Detail) {
+  qualify(detail.lead, state.rules);
+  detail.lead.processed = true;
   detail.crm = {
     state: "synced",
     attempts: (detail.crm?.attempts || 0) + 1,
     error: null,
   };
-  event(detail, "qualification_calculated", { score: lead.score });
+  event(detail, "qualification_calculated", { score: detail.lead.score });
   run(state, detail, "intake");
   run(state, detail, "crm_sync");
-  draft(detail);
+  draft(state, detail);
 }
 function newDetail(input: Record<string, unknown>): Detail {
   const str = (key: string) =>
@@ -259,6 +142,7 @@ function newDetail(input: Record<string, unknown>): Detail {
     phone: str("phone"),
     company: str("company"),
     website: str("website"),
+    country: str("country"),
     source: "demo",
     service: str("service"),
     enquiry: str("enquiry"),
@@ -281,6 +165,7 @@ function newDetail(input: Record<string, unknown>): Detail {
     requirements: {},
     scoring: [],
     probable_duplicate: null,
+    processed: false,
   };
   const detail: Detail = {
     lead,
@@ -295,7 +180,7 @@ function newDetail(input: Record<string, unknown>): Detail {
 function send(state: DemoState, detail: Detail, message: Message) {
   if (state.deliveries.includes(message.id))
     return { ok: true, simulated: true };
-  if (stopped(detail.lead) || !detail.lead.consent)
+  if (stopReason(detail.lead))
     throw new Error(
       "This lead has opted out or was stopped, so nothing can be sent.",
     );
@@ -331,14 +216,23 @@ function send(state: DemoState, detail: Detail, message: Message) {
     const step = detail.followups.find(
       (x) => `followup_${x.position}` === message.kind,
     );
-    if (step) step.state = "sent";
+    if (step) {
+      step.state = "sent";
+      // Approved late? Keep the planned gap, or the final one would go out the same day.
+      const days = state.rules.followup_days;
+      const next = detail.followups.find(
+        (x) => x.position === step.position + 1 && x.state === "scheduled",
+      );
+      const earliest = afterDays(days[step.position] - days[step.position - 1]);
+      if (next && next.scheduled_at < earliest) next.scheduled_at = earliest;
+    }
   }
   return { ok: true, simulated: true };
 }
 
 export function createDemoState(): DemoState {
   const state: DemoState = {
-    version: 1,
+    version: 2,
     details: [],
     runs: [],
     keys: {},
@@ -358,7 +252,7 @@ export function createDemoState(): DemoState {
       allowed_countries: [],
       probable_duplicates: true,
       review_urgent: true,
-      booking_url: "https://cal.com/",
+      booking_url: "",
       followup_days: [3, 7],
       safe_automation: false,
       notifications_enabled: false,
@@ -458,9 +352,21 @@ export function createDemoState(): DemoState {
       deadline: scenario === "incomplete" ? "" : afterDays(45).slice(0, 10),
     });
     state.details.push(detail);
-    qualify(state, detail);
+    process(state, detail);
     if (scenario === "ai_failure") {
-      detail.lead.status = "NEEDS_REVIEW";
+      Object.assign(detail.lead, {
+        status: "NEEDS_REVIEW",
+        category: "manual review",
+        score: 0,
+        scoring: [],
+        missing: [],
+        requirements: {},
+        processed: false,
+        review_reasons: [
+          "The AI could not read this enquiry. Retry or inspect the original enquiry.",
+        ],
+      });
+      detail.crm = null;
       detail.messages = [];
       run(state, detail, "intake", true);
       event(detail, "ai_failed", { simulated: true });
@@ -525,26 +431,20 @@ export function handleDemoRequest(
       !lead.consent ||
       data.honeypot
     )
-      throw new Error(
-        "Fill in your details and tick the box.",
-      );
+      throw new Error("Fill in your details and tick the box.");
     if (![...state.rules.supported_services, "Other"].includes(lead.service))
       throw new Error("Choose a service.");
-    if (
-      ![
-        "unspecified",
-        "under-500",
-        "500-2000",
-        "2000-5000",
-        "5000-plus",
-      ].includes(lead.budget)
-    )
+    if (!Object.hasOwn(BUDGETS, lead.budget))
       throw new Error("Choose a budget.");
-    if (lead.contact_method === "phone" && !lead.phone)
+    if (
+      lead.contact_method === "phone" &&
+      (lead.phone.match(/\p{Nd}/gu) ?? []).length < 7
+    )
       throw new Error("Add a phone number so we can call.");
     if (lead.website) {
-      const url = new URL(lead.website);
+      const url = URL.canParse(lead.website) ? new URL(lead.website) : null;
       if (
+        !url ||
         !["http:", "https:"].includes(url.protocol) ||
         url.username ||
         url.password
@@ -571,6 +471,7 @@ export function handleDemoRequest(
       lead.budget,
       lead.deadline,
       lead.contact_method,
+      lead.country,
     ]);
     if (Object.hasOwn(state.keys, key)) {
       if (state.keys[key].payload !== payload)
@@ -597,7 +498,7 @@ export function handleDemoRequest(
         lead.probable_duplicate =
           state.details.find((x) => x.lead.email === lead.email)?.lead.id ||
           null;
-      qualify(state, incoming);
+      process(state, incoming);
       state.details.unshift(incoming);
     }
     return { received: true, correlation_id: correlation, simulated: true };
@@ -606,12 +507,7 @@ export function handleDemoRequest(
   if (path === "/admin/runs" && method === "GET") return state.runs;
   if (path === "/admin/messages" && method === "GET")
     return state.details.flatMap((x) =>
-      x.messages
-        .filter(
-          (m) =>
-            !["sent", "unknown"].includes(m.state) && m.approval !== "rejected",
-        )
-        .map((m) => ({ ...m, lead: x.lead })),
+      waiting(x, "pending", "approved").map((m) => ({ ...m, lead: x.lead })),
     );
   if (path === "/admin/overview") {
     const leads = allLeads();
@@ -619,19 +515,22 @@ export function handleDemoRequest(
       total: leads.length,
       new: leads.filter((x) => x.status === "NEW").length,
       qualified: leads.filter((x) => x.category === "high").length,
-      review: leads.filter((x) => x.category === "manual review").length,
+      review: leads.filter((x) => x.status === "NEEDS_REVIEW").length,
       bookings: leads.filter((x) => x.status === "BOOKED").length,
-      conversion: Math.round(
-        (leads.filter((x) => x.status === "WON").length / leads.length) * 100,
-      ),
+      conversion:
+        Math.round(
+          (leads.filter((x) => x.status === "WON").length /
+            Math.max(1, leads.length)) *
+            1000,
+        ) / 10,
       failed_runs: state.runs.filter(
         (x) => x.status === "failed" && x.retry_state !== "resolved",
       ).length,
       average_processing_seconds: 0,
       estimated_ai_cost: 0,
-      approval_pending: state.details
-        .flatMap((x) => x.messages)
-        .filter((x) => x.approval === "pending" && x.state === "draft").length,
+      approval_pending: state.details.flatMap((x) => waiting(x, "pending"))
+        .length,
+      automatic_first_reply: false,
     };
   }
   if (path === "/admin/settings") {
@@ -706,7 +605,7 @@ export function handleDemoRequest(
         if (
           step.state !== "scheduled" ||
           Date.parse(step.scheduled_at) > Date.now() ||
-          stopped(detail.lead)
+          stopReason(detail.lead)
         )
           continue;
         if (
@@ -716,7 +615,7 @@ export function handleDemoRequest(
           )
         )
           continue;
-        draft(detail, `followup_${step.position}`);
+        draft(state, detail, `followup_${step.position}`);
         step.state = "pending_approval";
       }
     }
@@ -725,10 +624,7 @@ export function handleDemoRequest(
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "admin" && parts[1] === "leads") {
     const detail = state.details.find((x) => x.lead.id === parts[2]);
-    if (!detail)
-      throw new Error(
-        "Lead not found. Try resetting the demo.",
-      );
+    if (!detail) throw new Error("Lead not found. Try resetting the demo.");
     if (method === "GET") return detail;
     if (method === "PATCH") {
       if (typeof data.status === "string") {
@@ -740,12 +636,13 @@ export function handleDemoRequest(
         detail.lead.owner = data.owner.slice(0, 100);
       for (const flag of ["replied", "paused", "opted_out"] as const)
         if (typeof data[flag] === "boolean") detail.lead[flag] = data[flag];
-      event(detail, "lead_updated");
+      event(detail, "lead_updated", data);
       cancel(detail);
+      if (data.paused === false || data.replied === false) resume(detail);
       return detail;
     }
     if (parts[3] === "retry" && method === "POST") {
-      if (!detail.messages.length) qualify(state, detail);
+      if (!detail.lead.processed) process(state, detail);
       event(detail, "processing_checked");
       return { ok: true };
     }
@@ -764,10 +661,10 @@ export function handleDemoRequest(
       if (
         typeof data.subject !== "string" ||
         !data.subject.trim() ||
-        data.subject.length > 300 ||
+        data.subject.length > 200 ||
         typeof data.content !== "string" ||
         !data.content.trim() ||
-        data.content.length > 10000
+        data.content.length > 8000
       )
         throw new Error("Add a subject and a reply.");
       message.revisions.push({
@@ -780,8 +677,10 @@ export function handleDemoRequest(
       message.approval = "pending";
       event(detail, "draft_edited");
     } else if (parts[3] === "approve" && method === "POST") {
-      if (stopped(detail.lead))
-        throw new Error("Follow-ups are stopped for this lead.");
+      if (stopReason(detail.lead))
+        throw new Error(
+          "This lead is stopped or closed, so nothing can be sent.",
+        );
       message.approval = "approved";
       event(detail, "draft_approved");
     } else if (parts[3] === "reject" && method === "POST") {
@@ -804,7 +703,7 @@ export function handleDemoRequest(
     if (old.workflow === "email") {
       const message = detail.messages.find((x) => x.state === "failed");
       if (message) send(state, detail, message);
-    } else if (old.workflow === "intake") qualify(state, detail);
+    } else if (old.workflow === "intake") process(state, detail);
     else {
       detail.crm = {
         state: "synced",
@@ -817,9 +716,7 @@ export function handleDemoRequest(
     event(detail, "failure_resolved", { workflow: old.workflow });
     return { ok: true, simulated: true };
   }
-  throw new Error(
-    "Not available in the demo. The Docker version has it.",
-  );
+  throw new Error("Not available in the demo. The Docker version has it.");
 }
 
 export async function demoApi<T>(
@@ -833,7 +730,7 @@ export async function demoApi<T>(
     const saved = localStorage.getItem(DEMO_STORAGE_KEY);
     state = saved ? JSON.parse(saved) : createDemoState();
     if (
-      state.version !== 1 ||
+      state.version !== 2 ||
       !Array.isArray(state.details) ||
       !Array.isArray(state.runs)
     )

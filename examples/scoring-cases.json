@@ -1,0 +1,1538 @@
+[
+  {
+    "name": "complete enquiry",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 100,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "complete enquiry with a booking link",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "rules": {
+      "booking_url": "https://cal.com/nadia/intro"
+    },
+    "expected": {
+      "score": 100,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nYou can pick a time here: https://cal.com/nadia/intro\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "middle budget",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "500-2000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 88,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 18.0,
+          "reason": "$500 to $2,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "smallest budget stops at the cap",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "under-500",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 39,
+      "category": "low",
+      "status": "NURTURE",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 3.0,
+          "reason": "Under $500"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Low-budget cap",
+          "weight": 0,
+          "points": -34,
+          "reason": "Budgets under $500 stop at 39"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "nothing but the message",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "",
+      "service": "AI automation",
+      "budget": "unspecified",
+      "deadline": "",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 30,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [
+        "Budget range",
+        "Desired deadline",
+        "Company or business context"
+      ],
+      "review_reasons": [
+        "Some details are missing"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 0.0,
+          "reason": "3 missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nCould you tell me your budget, deadline and company name? Then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "one detail missing",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 83,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [
+        "Desired deadline"
+      ],
+      "review_reasons": [
+        "Some details are missing"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 13.3,
+          "reason": "1 missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nCould you tell me your deadline? Then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "urgent",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need this ASAP, our support team cannot keep up with new orders."
+    },
+    "expected": {
+      "score": 95,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "urgent",
+      "missing": [],
+      "review_reasons": [
+        "Urgent, check you have time"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 5.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "urgent, and urgent is fine",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need this ASAP, our support team cannot keep up with new orders."
+    },
+    "rules": {
+      "review_urgent": false
+    },
+    "expected": {
+      "score": 95,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "urgent",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 5.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "spam",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "Other",
+      "budget": "under-500",
+      "deadline": "2027-03-01",
+      "enquiry": "Buy followers and get guaranteed profit. Click here to win a prize."
+    },
+    "expected": {
+      "score": 0,
+      "category": "manual review",
+      "status": "DISQUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [
+        "Service not on your list"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 3.0,
+          "reason": "Under $500"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 0.0,
+          "reason": "Other"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Low-budget cap",
+          "weight": 0,
+          "points": -9,
+          "reason": "Budgets under $500 stop at 39"
+        },
+        {
+          "rule": "Spam indicators",
+          "weight": 80,
+          "points": -80,
+          "reason": "Uses a phrase common in spam"
+        }
+      ],
+      "reply": [
+        "Your enquiry",
+        "Hi Nadia,\n\nThank you for your enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your enquiry",
+        "Hi Nadia,\n\nI am following up on your enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "a service that is not on the list",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "Other",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 75,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [
+        "Service not on your list"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 0.0,
+          "reason": "Other"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your enquiry",
+        "Hi Nadia,\n\nThank you for your enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your enquiry",
+        "Hi Nadia,\n\nI am following up on your enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "possible duplicate",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "duplicate": true,
+    "expected": {
+      "score": 100,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [
+        "Possible duplicate, check the earlier enquiry"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "country on the list",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval.",
+      "country": " egypt "
+    },
+    "rules": {
+      "allowed_countries": [
+        "Egypt",
+        "UAE"
+      ]
+    },
+    "expected": {
+      "score": 100,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "egypt"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "country not on the list",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval.",
+      "country": "France"
+    },
+    "rules": {
+      "allowed_countries": [
+        "Egypt",
+        "UAE"
+      ]
+    },
+    "expected": {
+      "score": 95,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [
+        "Country not on your list"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 0.0,
+          "reason": "France"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "country not given",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "rules": {
+      "allowed_countries": [
+        "Egypt",
+        "UAE"
+      ]
+    },
+    "expected": {
+      "score": 95,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [
+        "Country not given"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 0.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "weights that do not add up to 100",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "500-2000",
+      "deadline": "",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "rules": {
+      "budget_weight": 10,
+      "service_weight": 10,
+      "completeness_weight": 3,
+      "timeline_weight": 7,
+      "business_weight": 0,
+      "geography_weight": 10
+    },
+    "expected": {
+      "score": 70,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [
+        "Desired deadline"
+      ],
+      "review_reasons": [
+        "Some details are missing"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 25.0,
+          "points": 15.0,
+          "reason": "$500 to $2,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 7.5,
+          "points": 5.0,
+          "reason": "1 missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 17.5,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Business context",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nCould you tell me your deadline? Then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "all weights zero",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "rules": {
+      "budget_weight": 0,
+      "service_weight": 0,
+      "completeness_weight": 0,
+      "timeline_weight": 0,
+      "business_weight": 0,
+      "geography_weight": 0
+    },
+    "expected": {
+      "score": 0,
+      "category": "low",
+      "status": "NURTURE",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 0.0,
+          "points": 0.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Nadia,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Nadia,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "low score",
+    "lead": {
+      "name": "Nadia Farouk",
+      "company": "",
+      "service": "Workflow integration",
+      "budget": "unspecified",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "rules": {
+      "low_budget_cap": 0
+    },
+    "expected": {
+      "score": 47,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [
+        "Budget range",
+        "Company or business context"
+      ],
+      "review_reasons": [
+        "Some details are missing"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "Workflow integration"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 6.7,
+          "reason": "2 missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your Workflow integration enquiry",
+        "Hi Nadia,\n\nThank you for your Workflow integration enquiry.\n\nCould you tell me your budget and company name? Then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your Workflow integration enquiry",
+        "Hi Nadia,\n\nI am following up on your Workflow integration enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "Arabic, complete",
+    "lead": {
+      "name": "كريم حسن",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "عايزين شات بوت يرد على العملاء على واتساب ويحول الطلبات للفريق."
+    },
+    "rules": {
+      "booking_url": "https://cal.com/nadia/intro"
+    },
+    "expected": {
+      "score": 100,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "طلبك بخصوص الأتمتة بالذكاء الاصطناعي",
+        "أهلًا كريم،\n\nشكرًا على رسالتك بخصوص الأتمتة بالذكاء الاصطناعي.\n\nالخطوة التالية مكالمة قصيرة نتفق فيها على المطلوب، ثم أرسل لك تقديرًا للتكلفة.\n\nيمكنك اختيار الموعد من هنا: https://cal.com/nadia/intro\n\nعمر"
+      ],
+      "follow_up": [
+        "متابعة لطلبك بخصوص الأتمتة بالذكاء الاصطناعي",
+        "أهلًا كريم،\n\nأتابع معك طلبك بخصوص الأتمتة بالذكاء الاصطناعي. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد.\n\nعمر"
+      ]
+    }
+  },
+  {
+    "name": "Arabic, details missing",
+    "lead": {
+      "name": "عبد الرحمن سمير",
+      "company": "",
+      "service": "AI automation",
+      "budget": "unspecified",
+      "deadline": "2027-03-01",
+      "enquiry": "عايزين شات بوت يرد على العملاء على واتساب ويحول الطلبات للفريق."
+    },
+    "expected": {
+      "score": 47,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "normal",
+      "missing": [
+        "Budget range",
+        "Company or business context"
+      ],
+      "review_reasons": [
+        "Some details are missing"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 6.7,
+          "reason": "2 missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 0.0,
+          "reason": "Not given"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "طلبك بخصوص الأتمتة بالذكاء الاصطناعي",
+        "أهلًا عبد الرحمن،\n\nشكرًا على رسالتك بخصوص الأتمتة بالذكاء الاصطناعي.\n\nممكن توضح لي الميزانية واسم الشركة؟ بعدها أرسل لك تقديرًا للتكلفة.\n\nعمر"
+      ],
+      "follow_up": [
+        "متابعة لطلبك بخصوص الأتمتة بالذكاء الاصطناعي",
+        "أهلًا عبد الرحمن،\n\nأتابع معك طلبك بخصوص الأتمتة بالذكاء الاصطناعي. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد.\n\nعمر"
+      ]
+    }
+  },
+  {
+    "name": "Arabic, urgent, no service",
+    "lead": {
+      "name": "د. منى علي",
+      "company": "Atlas",
+      "service": "Other",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "محتاجين الموضوع ده ضروري جدا، عايزين سيستم للعملاء."
+    },
+    "expected": {
+      "score": 70,
+      "category": "manual review",
+      "status": "NEEDS_REVIEW",
+      "urgency": "urgent",
+      "missing": [],
+      "review_reasons": [
+        "Service not on your list",
+        "Urgent, check you have time"
+      ],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 0.0,
+          "reason": "Other"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 5.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "طلبك",
+        "أهلًا د. منى،\n\nشكرًا على رسالتك.\n\nالخطوة التالية مكالمة قصيرة نتفق فيها على المطلوب، ثم أرسل لك تقديرًا للتكلفة.\n\nعمر"
+      ],
+      "follow_up": [
+        "متابعة لطلبك",
+        "أهلًا د. منى،\n\nأتابع معك طلبك. هل ما زلت مهتمًا بالمشروع؟\n\nلو لم يعد مناسبًا، لا داعي للرد.\n\nعمر"
+      ]
+    }
+  },
+  {
+    "name": "English with an Arabic name in it",
+    "lead": {
+      "name": "Abdel Rahman Ali",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need help with our shop system, please ask for كريم when you call us."
+    },
+    "expected": {
+      "score": 100,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Abdel Rahman,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Abdel Rahman,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  },
+  {
+    "name": "title before the name",
+    "lead": {
+      "name": "Dr. Mona Adel",
+      "company": "Atlas",
+      "service": "AI automation",
+      "budget": "2000-5000",
+      "deadline": "2027-03-01",
+      "enquiry": "We need a workflow for triaging project enquiries and preparing replies for approval."
+    },
+    "expected": {
+      "score": 100,
+      "category": "high",
+      "status": "QUALIFIED",
+      "urgency": "normal",
+      "missing": [],
+      "review_reasons": [],
+      "scoring": [
+        {
+          "rule": "Budget fit",
+          "weight": 30.0,
+          "points": 30.0,
+          "reason": "$2,000 to $5,000"
+        },
+        {
+          "rule": "Requested service",
+          "weight": 25.0,
+          "points": 25.0,
+          "reason": "AI automation"
+        },
+        {
+          "rule": "Completeness",
+          "weight": 20.0,
+          "points": 20.0,
+          "reason": "Nothing missing"
+        },
+        {
+          "rule": "Timeline",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "2027-03-01"
+        },
+        {
+          "rule": "Business context",
+          "weight": 10.0,
+          "points": 10.0,
+          "reason": "Atlas"
+        },
+        {
+          "rule": "Geographic availability",
+          "weight": 5.0,
+          "points": 5.0,
+          "reason": "Not given"
+        }
+      ],
+      "reply": [
+        "Your AI automation enquiry",
+        "Hi Dr. Mona,\n\nThank you for your AI automation enquiry.\n\nThe next step is a short call to agree on the scope, then I can send an estimate.\n\nOmar"
+      ],
+      "follow_up": [
+        "Following up on your AI automation enquiry",
+        "Hi Dr. Mona,\n\nI am following up on your AI automation enquiry. Are you still interested in this project?\n\nIf not, there is no need to reply.\n\nOmar"
+      ]
+    }
+  }
+]

@@ -50,7 +50,7 @@ The startup script generates configuration when missing, starts the stack, seeds
 
 Default ports 3010 and 8010 avoid common local project conflicts. Set `WEB_PORT`, `API_PORT` and the matching `PUBLIC_ORIGIN` to change them.
 
-The stack runs database migration `0001` before starting FastAPI. Named volumes preserve the database and n8n configuration. Seeding is repeatable and does not duplicate fixtures. `docker compose down` stops services without removing data.
+The stack applies the database migrations before starting FastAPI. Named volumes preserve the database and n8n configuration. Seeding is repeatable and does not duplicate fixtures. `docker compose down` stops services without removing data.
 
 ## Business workflow
 
@@ -108,7 +108,7 @@ One internal opportunity per lead, one message per sequence step, one mock deliv
 
 Approval applies to a specific saved draft. Editing preserves the old revision and resets approval. Delivery checks approval, opt-out and sequence-stop conditions again. Separate follow-ups need separate approval and the final follow-up waits for first-follow-up delivery.
 
-AI failure preserves the original intake. CRM failures leave the internal opportunity recoverable. Integration exceptions are replaced with safe errors. A manual retry creates a new run and marks earlier failures resolved when it succeeds. Mock deliveries are transactionally idempotent. SMTP cannot guarantee exactly-once delivery; a timeout or crash is treated as uncertain and blocked for reconciliation, with no blind resend.
+AI failure preserves the original intake. CRM failures leave the internal opportunity recoverable. Integration exceptions are replaced with safe errors. A manual retry creates a new run and marks earlier failures resolved when it succeeds. Mock deliveries are transactionally idempotent. SMTP cannot guarantee exactly-once delivery. When the server refuses a message, or cannot be reached, it certainly did not go out and can be retried. A connection lost in the middle is uncertain: the lead page asks you to check your provider and choose **It was sent** or **It was not sent**. Nothing is resent blindly.
 
 The optional safe-automation switch is disabled by default. Explicitly enabling it permits automatic **initial** responses for complete, high-category, consented leads only. Follow-ups always require approval. Keep it off while evaluating the product.
 
@@ -142,7 +142,7 @@ npm test
 npm run build
 ```
 
-The backend suite also supports PostgreSQL via `DATABASE_URL`; CI provisions `clientflow_test`. Frontend unit tests verify composed pipeline filters. Browser smoke checks cover actual form submission, dashboard navigation, lead timeline, approval, delivery, retry views and mobile overflow. See [verification evidence and limitations](docs/VERIFICATION.md).
+The backend suite also supports PostgreSQL via `DATABASE_URL`; CI provisions `clientflow_test`. Frontend unit tests cover the filters, the pasted-message reader and the browser demo. The demo has its own copy of the scoring rules and reply texts, so both suites check them against the same file, [`examples/scoring-cases.json`](examples/scoring-cases.json). Two browser scripts cover the rest: `scripts/browser-smoke.cjs` walks through the real app (form, approval, delivery, phone layout) and `scripts/public-demo-smoke.cjs` walks through the demo and checks 36 views for accessibility problems. See [verification evidence and limitations](docs/VERIFICATION.md).
 
 ## Optional real integrations
 
@@ -152,7 +152,7 @@ Edit `.env`, then recreate the API using `docker compose up -d --force-recreate 
 |---|---|---|
 | Ollama | `LLM_PROVIDER=ollama`, `OLLAMA_URL`, `OLLAMA_MODEL` | Structured extraction from a separately running local Ollama server |
 | HubSpot | `CRM_PROVIDER=hubspot`, `HUBSPOT_TOKEN` | Contact upsert by email; internal CRM owns opportunities |
-| SMTP | `EMAIL_PROVIDER=smtp`, host, port, sender, username, password | STARTTLS email after approval; uncertain delivery requires reconciliation |
+| SMTP | `EMAIL_PROVIDER=smtp`, host, port, sender, username, password | Email after approval, over TLS with a checked certificate (STARTTLS, or direct TLS on port 465). An uncertain delivery waits for your answer on the lead page |
 | Slack | `SLACK_WEBHOOK_URL` + enable notifications in settings | Lead ID and score only; no enquiry/email in notifications |
 | Booking | Set your HTTPS Cal.com or other booking URL in settings | Discovery link in appropriate drafts; booking is recorded manually |
 
@@ -173,7 +173,7 @@ This is a usable single-organization MVP, **not a fully hardened production depl
 | CSRF failure | Sign in again; open `localhost`, not an alternate host or IP |
 | Intake stuck at NEW | If using n8n mode, import/publish intake and check its protected API call |
 | AI/CRM/email failed | Inspect the lead and automation ledger; fix provider configuration, then retry |
-| SMTP uncertain/sending | Check provider delivery logs; do not reset and resend blindly |
+| SMTP uncertain/sending | Check your provider's sent mail, then answer on the lead page |
 | No due follow-ups | Initial response must be sent, lead eligible, scheduled time reached and prior step delivered |
 | Port occupied | Change host mapping and matching `PUBLIC_ORIGIN`; keep internal API URL `http://api:8000` |
 | Repeated setup | Existing `.env` is intentionally preserved; configuration script does not rotate active secrets |
